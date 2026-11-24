@@ -370,10 +370,16 @@ and, for the kernel being installed:
 2. rewrites `aaa-igpu-setos.conf` to point at that kernel and its initrd,
 3. **parks** every other entry outside `loader/entries/` so the bootloader has
    exactly one choice, and
-4. re-asserts `default aaa-igpu-setos.conf`.
+4. sets the default in `loader.conf` **and** in the `LoaderEntryDefault` EFI
+   variable (`bootctl set-default`), which sdbootutil lets override loader.conf.
 
 Then `/etc/kernel/install.d/97-esp-prune.install` drops the previous version's
 files. It must run **last** — see below.
+
+> **sdbootutil (openSUSE 2026-10+) bypasses this hook entirely.** It calls
+> `sdbootutil add-kernel` from the kernel rpm instead of `kernel-install`. The
+> zypper commit plugin `imac-kernel-post-zypp` calls the same helpers at
+> `COMMITEND`; see `docs/kernel-updates.md`.
 
 Two details that are easy to get wrong, both of which were wrong here first:
 
@@ -440,10 +446,9 @@ lsinitrd /boot/efi/opensuse-slowroll/$kv/initrd >/dev/null && echo "initrd ok"
 Kept because the machine can be rebuilt. Everything above is already installed.
 
 ```bash
-sudo install -m 755 imac-setos-patch /usr/local/libexec/
-sudo install -m 755 imac-setos-install /usr/local/libexec/
-sudo install -m 755 96-imac-setos.install /etc/kernel/install.d/
-sudo /usr/local/libexec/imac-setos-install    # apply now
+sudo ./install.sh                           # scripts, hooks, zypper plugin
+sudo zypper addlock kernel-default          # real lock; constraints.d is a no-op
+sudo /usr/local/libexec/imac-setos-install "$(uname -r)"   # apply now
 ```
 
 ### Verify after a reboot

@@ -117,8 +117,11 @@ elif echo "$K" | grep -qx "$CUR"; then
 else
   warn "running $CUR is not among installed: $(echo "$K" | tr '\n' ' ')"
 fi
-if [ -f /etc/zypp/constraints.d/kernel-block.const ]; then
-  ok "constraint file present (holds kernel-default at the version the patched amdgpu and audio DKMS builds target)"
+if zypper --non-interactive locks 2>/dev/null | grep -q 'kernel-default'; then
+  ok "zypper lock holds kernel-default (see docs/kernel-updates.md)"
+else
+  warn "no zypper lock on kernel-default; a plain update can install an unsupported kernel"
+  hint "sudo zypper addlock kernel-default"
 fi
 
 #------------------------------------------------------------------- ESP space

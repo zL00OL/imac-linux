@@ -40,16 +40,23 @@ HOOKS=/etc/kernel/install.d
 UNITS=/etc/systemd/system
 SHARE=/usr/local/share/imac
 DOCS=/usr/local/share/doc/imac-linux
+ZYPP_PLUGINS=/usr/lib/zypp/plugins/commit
 
 # user-facing -> /usr/local/bin
 USER_BIN="imac-update imac-reapply imac-verify imac-audio check-5k.sh imac-brightness"
 # root-only / invoked by systemd -> /usr/local/libexec
-LIBEXEC_BIN="imac-setos-patch imac-setos-install imac-amdgpu-install imac-brightness-set imac-mic-on"
+LIBEXEC_BIN="imac-setos-patch imac-setos-install imac-kernel-post imac-amdgpu-install imac-brightness-set imac-mic-on"
+# zypper commit plugin: sdbootutil bypasses the hooks above, so this is what
+# actually runs the post-kernel steps on a 2026-10+ install.
+PLUGIN_FILES="imac-kernel-post-zypp"
 # esp-prune-kernels is invoked by 97-esp-prune.install from /usr/local/sbin, a
 # legacy path that hook hardcodes; install it there too rather than edit the hook.
 SBIN_BIN="esp-prune-kernels"
-# kernel-install hooks
-HOOK_FILES="01-xbootldr-layout.install 45-amdgpu-5k.install 97-esp-prune.install 96-imac-setos.install"
+# kernel-install hooks. 01-xbootldr-layout.install is deliberately NOT installed:
+# it sends entries to the XBOOTLDR, but this systemd-boot reads only the ESP
+# (verified with a test entry, 2026-11-24). It is kept in the repo for a loader
+# that really does search the XBOOTLDR, not for this machine.
+HOOK_FILES="45-amdgpu-5k.install 97-esp-prune.install 96-imac-setos.install"
 UNIT_FILES="imac-amdgpu-build@.service"
 
 FAILED=0
@@ -74,6 +81,7 @@ if [ "$UNINSTALL" -eq 1 ]; then
   for f in $LIBEXEC_BIN; do run rm -f "$LIBEXEC/$f"; done
   for f in $HOOK_FILES;  do run rm -f "$HOOKS/$f"; done
   for f in $UNIT_FILES;  do run rm -f "$UNITS/$f"; done
+  for f in $PLUGIN_FILES; do run rm -f "$ZYPP_PLUGINS/$f"; done
 for f in $USER_BIN $LIBEXEC_BIN $SBIN_BIN; do
   [ -L "/usr/sbin/$f" ] && run rm -f "/usr/sbin/$f"
 done
@@ -83,7 +91,7 @@ done
 fi
 
 say "installing from $REPO"
-run install -d -m 0755 "$BIN" "$LIBEXEC" "$HOOKS" "$UNITS" "$SHARE/patches/amdgpu-5k" "$DOCS"
+run install -d -m 0755 "$BIN" "$LIBEXEC" "$HOOKS" "$UNITS" "$SHARE/patches/amdgpu-5k" "$DOCS" "$ZYPP_PLUGINS"
 run install -d -m 0755 /usr/local/sbin
 
 say "  user-facing -> $BIN"
@@ -135,6 +143,12 @@ done
 say "  units -> $UNITS"
 for f in $UNIT_FILES; do
   if [ -f "$REPO/kernel/$f" ]; then run install -m 0644 "$REPO/kernel/$f" "$UNITS/$f"
+  else say "    ERROR: missing kernel/$f"; FAILED=$((FAILED+1)); fi
+done
+
+say "  zypper commit plugin -> $ZYPP_PLUGINS"
+for f in $PLUGIN_FILES; do
+  if [ -f "$REPO/kernel/$f" ]; then run install -m 0755 "$REPO/kernel/$f" "$ZYPP_PLUGINS/$f"
   else say "    ERROR: missing kernel/$f"; FAILED=$((FAILED+1)); fi
 done
 

@@ -57,6 +57,27 @@ bad()  { say "  [FAIL] $*"; }
 hint() { say "    fix:  $*"; }
 die()  { say "ABORT: $*"; say "see $LOG"; exit 1; }
 
+# A real zypper lock, not /etc/zypp/constraints.d/kernel-block.const. That file
+# is not read by zypper at all: `zypper locks` stayed empty and 7.3.5 installed
+# anyway on 2026-11-24. The lock is by package name, so it pins whatever kernel
+# is installed now and blocks the next one until --kernel lifts it.
+kernel_locked() { zypper --non-interactive locks 2>/dev/null | grep -q 'kernel-default'; }
+lock_kernel()   { zypper --non-interactive addlock kernel-default >/dev/null 2>&1; }
+unlock_kernel() { zypper --non-interactive removelock kernel-default >/dev/null 2>&1; }
+
+# Newest kernel-default offered by the configured repos (not "(System
+# Packages)", which is what is merely installed). Used to refuse --kernel before
+# the ESP is emptied, while the machine is still in a known-good state.
+repo_kernel_newest() {
+  zypper -q se -s --match-exact kernel-default 2>/dev/null \
+    | awk -F'|' 'NF>=6 {
+        v=$4; r=$6
+        gsub(/^[ \t]+|[ \t]+$/, "", v)
+        gsub(/^[ \t]+|[ \t]+$/, "", r)
+        if (r !~ /System Packages/ && v ~ /^[0-9]/) print v
+      }' | sort -V | tail -1
+}
+
 # Kernel versions must be the full module-directory form (7.2.2-1-default).
 # rpm's %{VERSION} is only the upstream part (7.2.2) and the release does not
 # map cleanly onto the module directory suffix, so comparing against it makes a
@@ -125,36 +146,40 @@ else
   say "  see docs/brightness.md"
 fi
 
-if [ -f /etc/zypp/constraints.d/kernel-block.const ]; then
-  say "  kernel constraint ACTIVE (holding the kernel at the version the patched amdgpu and audio DKMS builds were made for - see docs/kernel-updates.md)"
+if kernel_locked; then
+  say "  kernel lock ACTIVE (zypper holds kernel-default at what is installed - see docs/kernel-updates.md)"
   if [ "$WANT_KERNEL" -eq 1 ]; then
-    # Only --kernel makes this true. Saying "lifting" during a plain update or a
-    # --dry-run would be false; the case that matters more is the else branch.
-    warn "--kernel: removing the kernel constraint"
+    warn "--kernel: the lock will be removed for this run and re-applied afterwards"
     warn "the 5K patches are verified for 7.1.x-7.2.x ONLY, and a stock amdgpu has"
     warn "no tiled_stitch parameter at all - an unbuilt kernel means no second tile"
-    warn "you will need a patched amdgpu in an initramfs for the new kernel (docs/kernel-updates.md)"
   fi
 else
-    say "  kernel constraint absent"
-    if [ "$WANT_KERNEL" -eq 1 ]; then
-      # 45-amdgpu-5k.install used to make this a hard abort: with no constraint
-      # and no hand-built initrd there was nothing to boot safely, so stopping was
-      # correct. It is no longer fatal because the kernel-install hook now queues
-      # the build itself. The kernel is still NOT safe to boot the moment zypper
-      # returns - the build takes 20-45 minutes - so this is a wait, not a
-      # warning you can ignore.
-      warn "--kernel: no constraint, so the new kernel will arrive with a STOCK"
-      warn "amdgpu, which has no tiled_stitch parameter and gives you ONE tile."
-      warn "45-amdgpu-5k.install queues the patched build on kernel install."
-      warn ""
-      warn "After this finishes, WAIT for the build before rebooting:"
-      warn "  journalctl -fu imac-amdgpu-build@<new-kver>      # watch it"
-      warn "  imac-amdgpu-install --check --kver <new-kver>    # must not say stock"
-      warn ""
-      warn "Rebooting before that finishes costs you the second tile."
-    fi
+  say "  kernel lock absent"
+  if [ "$WANT_KERNEL" -eq 1 ]; then
+    warn "--kernel: no lock, so the new kernel will arrive with a STOCK amdgpu"
+    warn "(one tile) until the patched build finishes."
   fi
+fi
+
+# Never empty the ESP for a kernel series we cannot patch. On 2026-11-24 a plain
+# `zypper up` installed 7.3.5, made it the EFI default and left no set_os patch:
+# the iGPU disappeared on the next boot. Check the repo candidate here, before
+# any destructive step.
+if [ "$WANT_KERNEL" -eq 1 ]; then
+  NEWREPO=$(repo_kernel_newest)
+  MAJMIN=$(printf '%s' "$NEWREPO" | cut -d. -f1,2)
+  case "$MAJMIN" in
+    7.1|7.2)
+      say "  newest repo kernel: $NEWREPO (supported)" ;;
+    "")
+      warn "could not determine the newest repo kernel; continuing carefully" ;;
+    *)
+      say "  newest repo kernel: $NEWREPO"
+      die "refusing --kernel: the 5K/set_os patches support 7.1.x-7.2.x only.
+    Run 'sudo imac-update' without --kernel to update everything else, or
+    install a specific 7.2.x build (see docs/kernel-updates.md)." ;;
+  esac
+fi
 
 if [ "$DRY" -eq 1 ]; then
   say ""
@@ -259,11 +284,30 @@ say "  default boot entry: ${CUR_ENTRY:-unset}"
 step "2. kernel policy"
 say "  running kernel version: $CURV"
 if [ "$WANT_KERNEL" -eq 1 ]; then
-  say "  --kernel given: removing the kernel constraint"
-  rm -f /etc/zypp/constraints.d/kernel-block.const
-  say "  constraint removed"
+  if kernel_locked; then
+    if [ "$DRY" -eq 1 ]; then
+      say "  [dry-run] would remove the zypper kernel lock"
+    elif unlock_kernel; then
+      say "  kernel lock removed for this update (re-applied after zypper)"
+    else
+      die "could not remove the zypper kernel lock"
+    fi
+  else
+    say "  no kernel lock present"
+  fi
 else
-  say "  keeping the current kernel (constraint stays in place)"
+  if kernel_locked; then
+    say "  keeping the current kernel (zypper lock stays in place)"
+  else
+    say "  no kernel lock present - installing one now"
+    if [ "$DRY" -eq 1 ]; then
+      say "  [dry-run] would run: zypper addlock kernel-default"
+    elif lock_kernel; then
+      say "  kernel lock applied"
+    else
+      warn "could not apply the kernel lock; run: sudo zypper addlock kernel-default"
+    fi
+  fi
 fi
 
 #------------------------------------------------------------------ 3. zypper
@@ -305,6 +349,17 @@ case "$ZRC" in
          case "$?" in 0|100|101|102|103|104|105|106|107) ZRC=0 ;; *) die "zypper re-run failed" ;; esac ;;
   *)     die "zypper exited $ZRC - inspect the output above before continuing" ;;
 esac
+
+# Re-apply the lock after a --kernel run. It is a name lock, so it pins whatever
+# kernel is installed now rather than a version string, and the next plain update
+# cannot follow the kernel onto an unsupported series.
+if [ "$WANT_KERNEL" -eq 1 ] && [ "$DRY" -eq 0 ]; then
+  if lock_kernel; then
+    say "  kernel lock re-applied at the installed version"
+  else
+    warn "could not re-apply the kernel lock - run: sudo zypper addlock kernel-default"
+  fi
+fi
 
 # Re-check the ESP and RECLAIM it. Step 1 emptied it so the new pair would fit,
 # and zypper then wrote the new pair. Now two pairs are present and 198M does not

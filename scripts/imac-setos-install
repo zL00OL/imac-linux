@@ -41,16 +41,18 @@ for cand in "$D/linux" "$D"/linux-*; do
 done
 [ -n "$SRC" ] || { echo "  imac-setos-install: no kernel image in $D, skipping"; exit 0; }
 
-# Already patched (e.g. a hook re-run)? Then just make sure the entry is right.
-if "$PATCHER" "$SRC" | grep -q 'already patched'; then
-  echo "  imac-setos-install: $SRC is already patched"
-else
-  echo "  imac-setos-install: patching $(basename "$SRC")"
-  "$PATCHER" "$SRC" || { echo "  imac-setos-install: PATCH FAILED - iGPU will be absent"; exit 1; }
-  # The patched image IS the bootable kernel; drop any separate copy so the ESP
-  # holds one pair only.
-  rm -f "$D/linux-setos"
+# Run the patcher once and let its exit status decide. It returns non-zero for
+# SKIPPED/FAILED (table not found, write not verified); in that case we must not
+# write an entry, or the machine silently boots with the iGPU hidden again.
+PATCH_OUT=$("$PATCHER" "$SRC" 2>&1); PATCH_RC=$?
+printf '%s\n' "$PATCH_OUT"
+if [ "$PATCH_RC" -ne 0 ]; then
+  echo "  imac-setos-install: PATCH FAILED - iGPU stays hidden; no entry written"
+  exit 1
 fi
+# The patched image IS the bootable kernel; drop any separate copy so the ESP
+# holds one pair only.
+rm -f "$D/linux-setos"
 
 INITRD=""
 for cand in "$D/initrd" "$D"/initrd-*; do
@@ -59,11 +61,17 @@ for cand in "$D/initrd" "$D"/initrd-*; do
 done
 [ -f "$INITRD" ] || { echo "  imac-setos-install: no initrd in $D, skipping entry"; exit 0; }
 
+# Preserve the options of the entry that is default RIGHT NOW, before we park
+# it: that is where splash/quiet/loglevel live. Fall back to any entry that
+# carries tiled_stitch, then to the known-good command line. The old version
+# looked for the kver inside the options line, which never matches a BLS entry,
+# so it always discarded the user's splash settings.
+DEF=$(sed -n 's/^default[[:space:]]*//p' "$ESP/loader/loader.conf" 2>/dev/null | head -1)
 OPTS=""
-for e in "$ESP"/loader/entries/*.conf; do
-  [ -e "$e" ] || continue
-  o=$(awk '$1=="options"{$1="";print}' "$e" 2>/dev/null)
-  if printf '%s' "$o" | grep -q "$KV"; then OPTS="$o"; break; fi
+for e in "$ESP/loader/entries/$DEF" "$ESP"/loader/entries/*.conf; do
+  [ -n "$e" ] && [ -f "$e" ] || continue
+  o=$(awk '$1=="options"{$1="";sub(/^[[:space:]]+/,"");print}' "$e" 2>/dev/null)
+  case "$o" in *tiled_stitch*) OPTS="$o"; break ;; esac
 done
 [ -n "$OPTS" ] || OPTS="root=UUID=1706cca7-206b-4c12-b596-f5079d2d024f amdgpu.tiled_stitch=-1 acpi_backlight=video security=selinux selinux=1 mitigations=auto rootflags=subvol=@/.snapshots/1/snapshot"
 
@@ -98,4 +106,12 @@ options    $OPTS
 EOF2
 echo "  imac-setos-install: entry written -> $(basename "$KB") + $(basename "$INITRD")"
 sed -i 's|^default .*|default aaa-igpu-setos.conf|' "$ESP/loader/loader.conf" 2>/dev/null
+# sdbootutil keeps the default in the LoaderEntryDefault EFI variable, which
+# takes precedence over loader.conf. Without this the next boot ignores the
+# entry we just wrote and picks sdbootutil's stock one (the 2026-11-24 failure).
+if command -v bootctl >/dev/null 2>&1; then
+  bootctl set-default aaa-igpu-setos.conf >/dev/null 2>&1 \
+    && echo "  imac-setos-install: EFI default -> aaa-igpu-setos.conf" \
+    || echo "  imac-setos-install: WARNING could not set EFI default"
+fi
 exit 0

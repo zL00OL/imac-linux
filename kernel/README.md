@@ -1,19 +1,32 @@
-# kernel-install hooks
+# kernel-install hooks and the sdbootutil fallback
 
-`kernel-install` runs these in filename order after a kernel is installed.
-Both are required on this machine; neither is upstream.
+`kernel-install` runs these in filename order after a kernel is installed,
+**but only when `sdbootutil` is not managing the bootloader.** On openSUSE
+2026-10+, `sdbootutil add-kernel` is called directly by the kernel rpm and the
+whole `/etc/kernel/install.d` directory is skipped (see
+`docs/kernel-updates.md`). The `imac-kernel-post-zypp` zypper commit plugin is
+what runs the same steps in that case.
 
-| Hook | Why |
+| File | Why |
 |---|---|
 | `96-imac-setos.install` | Patches the new kernel's `set_os` model list and writes the single boot entry. Without it a kernel install silently costs the iGPU. |
 | `97-esp-prune.install` | The ESP is 197 MiB and holds **one** kernel+initrd pair (~95 MiB). This drops the superseded version, last. |
+| `45-amdgpu-5k.install` | Starts the detached patched-`amdgpu` build for the new kernel. |
+| `01-xbootldr-layout.install` | **Not installed.** It points `kernel-install` at the XBOOTLDR, but this systemd-boot reads only the ESP. Kept in the repo only for a loader that actually searches the XBOOTLDR. |
+| `imac-kernel-post-zypp` | Zypper commit plugin installed to `/usr/lib/zypp/plugins/commit/`; calls `/usr/local/libexec/imac-kernel-post` at `COMMITEND`. |
 
-Install:
+Install everything with the supported installer, not by hand:
 
 ```bash
-sudo install -m 755 96-imac-setos.install /etc/kernel/install.d/
-sudo install -m 755 97-esp-prune.install /etc/kernel/install.d/
+sudo ./install.sh
 ```
+
+`96-imac-setos.install` previously called `imac-setos-install` with no
+arguments. `kernel-install` passes the kernel version as `$2`, and
+`imac-setos-install` does not use `uname -r` (the old kernel is still running),
+so the hook printed "no kver given" and did nothing. It now passes `"$2"`. The
+old comment also claimed it ran after `97-`; `96-` runs **before** `97-`, which
+is the intended order below.
 
 ## Order is load-bearing
 

@@ -1,0 +1,46 @@
+#!/bin/bash
+# Zypper commit plugin: finish a kernel installed by sdbootutil.
+#
+# libzypp runs every executable in /usr/lib/zypp/plugins/commit at COMMITEND,
+# after all rpm scriptlets. sdbootutil's scriptlet has by then written the new
+# kernel and made its own boot entry default, bypassing /etc/kernel/install.d.
+# imac-kernel-post performs the set_os patch, the ESP prune and the detached
+# amdgpu build for the kernel that was just installed.
+#
+# Frames are NUL-delimited; the first word is the command. Unknown commands must
+# be answered or libzypp drops the plugin. Modeled on btrfs-defrag-plugin.sh.
+LOG=/var/log/imac-kernel-post.log
+HELPER=/usr/local/libexec/imac-kernel-post
+
+respond(){ echo -ne "$1\n\n\x00"; }
+log(){ printf '%s %s\n' "$(date -Is)" "imac-kernel-post-zypp: $*" >> "$LOG"; }
+
+ret=0
+while read -d '' -r FRAME; do
+  read -r CMD <<< "$FRAME"
+  case "$CMD" in
+    COMMITEND)
+      if [ ! -x "$HELPER" ]; then
+        log "missing $HELPER; nothing done"
+        respond "ACK"
+      elif "$HELPER" >> "$LOG" 2>&1; then
+        respond "ACK"
+      else
+        # The transaction is already committed, so this cannot undo the kernel.
+        # It does make `zypper` exit non-zero, which is the only signal an
+        # unattended update gives; imac-update then aborts its verification.
+        log "helper failed; reporting ERROR to zypper"
+        respond "ERROR"
+        ret=1
+      fi
+      ;;
+    _DISCONNECT)
+      respond "ACK"
+      break
+      ;;
+    *)
+      respond "_ENOMETHOD"
+      ;;
+  esac
+done
+exit $ret

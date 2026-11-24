@@ -58,7 +58,7 @@ gating plus snapper rollback addresses exactly that.
 
 Two consequences to keep in mind:
 
-- The `kernel-default` constraint file is a **deliberate ongoing decision**, not a
+- The `kernel-default` **zypper lock** is a deliberate ongoing decision, not a
   temporary pause. On any rolling release the held kernel accumulates drift.
   Decide deliberately when to move it, then re-verify the 5K config and the audio
   DKMS module afterwards.
@@ -131,8 +131,8 @@ the patch applied, the likely difference is **fractional scaling** — force sca
 | **rusticl OpenCL workaround** | Only needed because openSUSE ships no OpenCL driver. Arch/Fedora/Debian all have a package — use it and delete this entire section. |
 | **APR from source** | Only needed because openSUSE packages `apr-devel` but not the runtime. Every other distro ships `libapr1` normally. |
 | **SDDM greeter DPI wrapper** | KDE + X11 greeter specific. Irrelevant on GNOME. Less useful as greeters move to Wayland. |
-| **BLS entries, kernel constraint** | openSUSE uses `systemd-boot` + dracut + BLS. Other distros use GRUB or different layouts. |
-| **`imac-update` internals** | Calls `zypper`, prunes BLS entries, and writes a zypper constraint file. Needs rewriting per package manager. |
+| **BLS entries, kernel lock** | openSUSE uses `systemd-boot` + dracut + BLS. Other distros use GRUB or different layouts. |
+| **`imac-update` internals** | Calls `zypper`, prunes BLS entries, and uses a zypper package lock. Needs rewriting per package manager. |
 
 ### OpenCL packages by distro
 

@@ -66,8 +66,18 @@ def patch(path, verbose=True):
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit("usage: imac-setos-patch <kernel-image> [...]")
+    rc = 0
     for p in sys.argv[1:]:
         try:
-            print("  imac-setos-patch: %s: %s" % (p, patch(p)))
+            result = patch(p)
+            print("  imac-setos-patch: %s: %s" % (p, result))
+            if result.startswith(("SKIPPED", "FAILED")):
+                rc = 1
         except OSError as e:
             print("  imac-setos-patch: WARNING %s: %s" % (p, e))
+            rc = 1
+    # Callers (imac-setos-install, the zypper plugin) must not write a boot
+    # entry for a kernel that was not actually patched. A non-zero exit is the
+    # only signal that distinguishes "already patched"/"patched" from "left
+    # stock", and the previous version always exited 0.
+    sys.exit(rc)

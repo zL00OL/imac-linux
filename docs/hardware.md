@@ -135,7 +135,13 @@ probe several known locations.
 
 ## Kernel and ESP
 
-- Held at `7.2.2-1.1` by `/etc/zypp/constraints.d/kernel-block.const`.
+- Held by a **real zypper lock** on `kernel-default` (`sudo zypper addlock
+  kernel-default`; check with `zypper locks`). The old
+  `/etc/zypp/constraints.d/kernel-block.const` file is not read by zypper and
+  did not hold anything — 7.3.5 installed while `zypper locks` was empty.
+- With `sdbootutil`, the kernel-install hooks are bypassed; the zypper commit
+  plugin `imac-kernel-post-zypp` does the set_os patch, ESP prune and amdgpu
+  build. See `docs/kernel-updates.md`.
 - ESP (`/boot/efi`) is **197M total, ~38M free** — very tight. It holds the
   kernel, two initramfs (~70M each), and BLS entries.
 - A kernel update needs roughly **120M** free; a non-kernel update ~45M.

@@ -245,7 +245,7 @@ before changing anything.
 | `docs/audio.md` | the CS8409 codec, **headset (EarPods) capture**, and the internal microphone level |
 | `docs/brightness.md` | **panel brightness** — solved with `acpi_backlight=video`; also the firmware control path and the dead ends |
 | `docs/igpu-and-quicksync.md` | **the hidden Intel iGPU** and hardware encoding — why it is invisible, how it is exposed, and how that is kept across kernel updates |
-| `kernel/` | the two `kernel-install` hooks: ESP prune, and the one that stops a kernel update from silently costing the iGPU |
+| `kernel/` | `kernel-install` hooks (set_os patch, ESP prune, amdgpu build) **and** the `imac-kernel-post-zypp` zypper commit plugin that replaces them under `sdbootutil` |
 | `wireplumber/` | names the CS8409 codec's nodes "iMac Audio" / "iMac Microphone" instead of a part number |
 | `docs/distro-matrix.md` | what applies on which distro |
 | `docs/troubleshooting.md` | failure modes that cost time |
@@ -255,13 +255,14 @@ before changing anything.
 | `scripts/imac-audio` | **the audio path** — verify the loaded codec, install the patched driver, microphone diagnostics |
 | `scripts/imac-brightness` | set panel brightness without the desktop (the slider works on its own now) |
 | `scripts/imac-setos-patch` | exposes the iGPU by editing the kernel's EFI stub — finds the model table by content, refuses to guess |
-| `scripts/imac-setos-install` | regenerates the patched kernel and the single boot entry after every kernel install |
+| `scripts/imac-setos-install` | regenerates the patched kernel and the single boot entry after every kernel install; sets the EFI default too |
+| `scripts/imac-kernel-post` | post-kernel step for `sdbootutil`: refuses unsupported kernels, patches set_os, prunes the ESP, starts the amdgpu build |
 | `scripts/esp-prune-kernels` | keeps the ESP within capacity; called by the `97-` hook, which runs last |
 | `scripts/imac-audio-fix` | **RETIRED** — would remove the driver that makes headset capture work; kept as a stub for the record, `--check` only |
 | `scripts/imac-audio-module` | **RETIRED** — built the codec into `updates/ext01`, a path measured to lose the codec bind to DKMS. Kept for the record; the codec is installed with DKMS. See [docs/audio.md](docs/audio.md) |
 | `scripts/imac-update` | update the distro, rebuild the codec, then re-apply |
 | `scripts/imac-amdgpu-install` | **builds the patched amdgpu** for a kernel — the step a kernel update silently skips; `--check` reports whether the running module is ours |
-| `install.sh` | **the only installer.** user-facing commands to `/usr/local/bin`, root/systemd helpers to `/usr/local/libexec`, hooks to `/etc/kernel/install.d`. `--dry-run` and `--uninstall` |
+| `install.sh` | **the only installer.** user-facing commands to `/usr/local/bin`, root/systemd helpers to `/usr/local/libexec`, hooks to `/etc/kernel/install.d`, the zypper plugin to `/usr/lib/zypp/plugins/commit`. `--dry-run` and `--uninstall` |
 
 ## Credits
 

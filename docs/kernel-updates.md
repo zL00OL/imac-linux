@@ -1,9 +1,9 @@
 # Kernel updates on the iMac19,1
 
-> **Status: VERIFIED for 7.2.2; 7.2.7 display build INCOMPLETE.**
-> The audio DKMS module is confirmed built for both 7.2.2 and 7.2.7. The
-> **display** patch has only ever been built for 7.2.2, so whether this
-> generalises past 7.2.x is **UNTESTED**.
+> **Status: VERIFIED for 7.2.2 and 7.2.8. 7.2.7 display build INCOMPLETE.**
+> The audio DKMS module and the set_os patch are confirmed for 7.2.2, 7.2.7 and
+> 7.2.8; 7.2.8 also has the patched `amdgpu` in its initrd. Whether this
+> generalises past 7.2.x is **UNTESTED** — 7.3.x is explicitly out of range.
 
 Updating the kernel is the one routine job on this machine that can cost you
 functionality you already had. Two subsystems have to be rebuilt for every new
@@ -26,6 +26,54 @@ Read this before running `zypper up`.
 So a kernel update that completes cleanly can still leave you with a single
 2560x2880 tile and no speakers. This is not a broken update; it is an update
 that has not been given the two modules it needs.
+
+---
+
+## 2026-10+ — `sdbootutil` bypasses the kernel-install hooks
+
+This is the failure that actually happened on 2026-11-24. openSUSE now ships
+`sdbootutil` for systemd-boot + snapper setups. When it is installed,
+`/usr/lib/module-init-tools/kernel-scriptlets/rpm-posttrans` calls
+`sdbootutil add-kernel` **directly** instead of `kernel-install`, so none of
+`/etc/kernel/install.d` runs for a kernel installed by zypper:
+
+| Hook | What silently stops happening |
+|---|---|
+| `96-imac-setos.install` | the `set_os` patch and the single boot entry |
+| `97-esp-prune.install` | keeping the 197M ESP within capacity |
+| `45-amdgpu-5k.install` | the detached patched-`amdgpu` build |
+
+`sdbootutil` also writes the default into the **`LoaderEntryDefault` EFI
+variable**, which takes precedence over `loader.conf`. Editing `loader.conf`
+alone is not enough.
+
+**The fix is installed by `install.sh`:**
+
+- `/usr/lib/zypp/plugins/commit/imac-kernel-post-zypp` runs at `COMMITEND`,
+  after all rpm scriptlets. It calls `/usr/local/libexec/imac-kernel-post`,
+  which:
+  - refuses a kernel outside 7.1.x–7.2.x, moves its payload off the ESP, and
+    restores the last good entry instead of promoting it;
+  - patches `set_os` in place, writes `aaa-igpu-setos.conf`, and sets the EFI
+    default with `bootctl set-default`;
+  - prunes the ESP to one kernel pair;
+  - starts `imac-amdgpu-build@<kver>.service` when the patched module is missing;
+  - records the version in `/var/lib/imac-linux/last-kernel-post`.
+
+The kernel is held by a **real zypper lock**, not a constraints file:
+
+```bash
+sudo zypper addlock kernel-default
+zypper locks                      # this is the check that matters
+```
+
+`/etc/zypp/constraints.d/kernel-block.const` is **not read by zypper**. It was
+present on this machine while `zypper locks` was empty, and 7.3.5 installed
+anyway. Do not rely on it.
+
+`imac-update --kernel` removes the lock, refuses to run when the newest repo
+kernel is outside 7.1/7.2, and re-applies the lock after a successful update.
+A plain `imac-update` leaves the lock in place.
 
 ---
 
@@ -177,6 +225,10 @@ which is what the kernel build needs, not ESP space.
 ---
 
 ## Procedure
+
+> For a 7.2.x kernel installed by `zypper` or `imac-update`, the zypper commit
+> plugin performs steps 2–4 automatically. Step 1 is a one-time setup and step 5
+> is still a deliberate act. A kernel outside 7.1/7.2 is refused by the plugin.
 
 1. `sudo systemctl enable dkms.service` — once, then never think about it again
 2. Update, then `sudo dkms autoinstall`, then confirm `dkms status` lists every

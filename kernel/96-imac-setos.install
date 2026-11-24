@@ -1,6 +1,13 @@
 #!/bin/sh
 # Rebuild the set_os-patched kernel and the single boot entry after each install.
-# Ordered after 97-esp-prune.install so the superseded payloads are gone first.
+#
+# kernel-install calls hooks as "<verb> <kver> <entry-dir> <image> <initrd>...".
+# The kver is $2 and is NOT `uname -r`: the hook runs at install time while the
+# previous kernel is still running. An earlier version forgot to pass it, so
+# imac-setos-install printed "no kver given" and did nothing on every install.
+#
+# NOTE: with sdbootutil (openSUSE 2026-10+) this hook is bypassed entirely.
+# The zypper commit plugin imac-kernel-post performs the same step then.
 [ "$1" = add ] || exit 0
-[ -x /usr/local/libexec/imac-setos-install ] && /usr/local/libexec/imac-setos-install
+[ -x /usr/local/libexec/imac-setos-install ] && /usr/local/libexec/imac-setos-install "$2"
 exit 0
