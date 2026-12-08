@@ -79,6 +79,7 @@
     equibop
     stellarium
     kdePackages.bluedevil   # AirPods: pairing UI in the Plasma applet
+    opencode                # the agent; sessions are exported/imported by hand
   ];
 
   system.stateVersion = "26.05";
