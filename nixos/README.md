@@ -131,7 +131,10 @@ new pM   rest    btrfs        subvolumes @, @home, @nix
 
 Nothing else on the disk is touched — not the openSUSE ESP, not macOS. The
 script prints the `efibootmgr -n <entry>` command to boot NixOS once, while
-openSUSE stays the default until NixOS has proved itself. After that:
+openSUSE stays the default until NixOS has proved itself. Apple firmware does
+not always honour `BootNext`; if that command comes back into openSUSE, hold
+Option at boot and pick the second "EFI Boot" (the `NIXOSESP` volume). After
+that:
 
 ```bash
 sudo efibootmgr -o <nixos>,<previous-order>

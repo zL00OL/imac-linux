@@ -119,10 +119,14 @@ while sgdisk -p "$DISK" | awk -v n="$root_new" '$1 == n {found=1} END {exit !fou
   root_new=$((root_new + 1))
 done
 
-esp_start=$gap_start
+# 1 MiB alignment; APFS shrink leaves an arbitrary end sector.
+align() { echo $(( (($1) + 2047) / 2048 * 2048 )); }
+esp_start=$(align "$gap_start")
 esp_end=$((esp_start + esp_sectors - 1))
-root_start=$((esp_end + 1))
+root_start=$(align "$((esp_end + 1))")
 root_end=$gap_end
+[ "$esp_end" -lt "$root_start" ] && [ "$root_start" -le "$root_end" ] || \
+  die "free gap too small after alignment"
 
 say ""
 say "plan:"
