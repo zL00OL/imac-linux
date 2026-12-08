@@ -40,7 +40,9 @@ on kernel 7.2.x**. Two consequences dominate everything else on this page:
   systemd-boot. It is all local patches and scripts on one disk.
 
 If you are not on openSUSE, start with [docs/distro-matrix.md](docs/distro-matrix.md)
-and expect to do the porting yourself.
+and expect to do the porting yourself. A **NixOS path** now exists — a flake
+that reuses the same patches and is tested in a VM, but not yet booted on the
+5K panel. It is honesty-labelled in [nixos/README.md](nixos/README.md).
 
 ## Reference system
 
@@ -263,6 +265,7 @@ before changing anything.
 | `scripts/imac-update` | update the distro, rebuild the codec, then re-apply |
 | `scripts/imac-amdgpu-install` | **builds the patched amdgpu** for a kernel — the step a kernel update silently skips; `--check` reports whether the running module is ours |
 | `install.sh` | **the only installer.** user-facing commands to `/usr/local/bin`, root/systemd helpers to `/usr/local/libexec`, hooks to `/etc/kernel/install.d`, the zypper plugin to `/usr/lib/zypp/plugins/commit`. `--dry-run` and `--uninstall` |
+| `flake.nix` + `nixos/` | **experimental NixOS path** — the same six patches as `boot.kernelPatches`, VM-tested, not booted on the real panel. See [nixos/README.md](nixos/README.md) |
 
 ## Credits
 

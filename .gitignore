@@ -14,3 +14,6 @@ initrd-stackC*
 # Python bytecode from syntax-checking scripts
 __pycache__/
 *.pyc
+
+# Local build/switch logs from VM work
+*.log

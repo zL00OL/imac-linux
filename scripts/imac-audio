@@ -9,6 +9,7 @@
 #   imac-audio --install    build and install the patched driver via DKMS
 #   imac-audio --remove     remove the DKMS package
 #   imac-audio --mic        microphone diagnostics, ALSA versus PipeWire
+#   imac-audio --profile    force the internal codec to Analog Stereo Duplex
 #   imac-audio --helpers    install/remove imac-mic-on, imac-brightness, sudoers
 #
 #   -k KVER     build for this kernel instead of every installed one
@@ -161,6 +162,28 @@ do_check() {
   done
 
   say ""
+  say "-- internal card profile (which enumeration the speakers use) --"
+  local card prof
+  card=$(pactl list cards short 2>/dev/null | awk '/pci-.*_00_1f\.3/{print $2; exit}')
+  if [ -z "$card" ]; then
+    warn "internal analog card not found (pactl missing or card absent)"
+  else
+    prof=$(pactl list cards 2>/dev/null \
+      | awk -v c="$card" 'index($0, "Name: " c) {f=1} f && /Active Profile:/ {print $3; exit}')
+    case "$prof" in
+      output:analog-stereo+input:analog-stereo)
+        ok "Analog Stereo Duplex - the working 2-channel enumeration" ;;
+      *surround*)
+        bad "profile is $prof - the 4-channel enumeration breaks the woofer"
+        hint "$0 --profile   # set Analog Stereo Duplex and save it" ;;
+      "")
+        warn "could not read the active profile for $card" ;;
+      *)
+        warn "profile is $prof (expected Analog Stereo Duplex)" ;;
+    esac
+  fi
+
+  say ""
   say "-- brightness prerequisite (unrelated to audio, but same rebuilds) --"
   if tr ' ' '\n' < /proc/cmdline | grep -q 'acpi_backlight=video'; then
     ok "acpi_backlight=video present"
@@ -223,6 +246,55 @@ PY
     rm -f /tmp/imac-mic-test.wav
   else
     bad "arecord produced no file"
+  fi
+}
+
+# ----------------------------------------------------------------- --profile
+
+# Which of the two enumerations the internal codec is in decides whether the
+# speakers work. The 4-channel one is broken; the 2-channel one is correct.
+# WirePlumber restores the *saved* profile at startup, so setting it here also
+# makes it stick across a restart.
+do_profile() {
+  need_cmd pactl
+  local card
+  card=$(pactl list cards short 2>/dev/null | awk '/pci-.*_00_1f\.3/{print $2; exit}')
+  [ -n "$card" ] || die "internal analog card not found (is PipeWire running?)"
+
+  say ""
+  say "-- internal card profile --"
+  say "  card: $card"
+  if [ "$DRY" -eq 1 ]; then
+    say "  [dry-run] would set it to output:analog-stereo+input:analog-stereo"
+    return 0
+  fi
+  pactl set-card-profile "$card" output:analog-stereo+input:analog-stereo \
+    || die "pactl could not set the profile"
+
+  # pactl updates WirePlumber's default-profile metadata as a side effect; wait
+  # for it to be written, then confirm both the live profile and the saved one.
+  local i prof saved
+  for i in $(seq 1 20); do
+    prof=$(pactl list cards 2>/dev/null \
+      | awk -v c="$card" 'index($0, "Name: " c) {f=1} f && /Active Profile:/ {print $3; exit}')
+    [ "$prof" = "output:analog-stereo+input:analog-stereo" ] && break
+    sleep 0.25
+  done
+
+  if [ "$prof" = "output:analog-stereo+input:analog-stereo" ]; then
+    ok "live profile is Analog Stereo Duplex"
+  else
+    bad "profile is still ${prof:-unknown}"
+    return 1
+  fi
+
+  saved=$(pw-metadata -n default-profile 2>/dev/null \
+    | sed -n "s/.*key:'$card' value:'\([^']*\)'.*/\1/p")
+  if [ "$saved" = "output:analog-stereo+input:analog-stereo" ]; then
+    ok "saved profile agrees, so it survives a restart"
+  else
+    warn "saved profile is '${saved:-none}'; it may revert on the next start"
+    hint "check ~/.local/state/wireplumber/default-profile"
   fi
 }
 
@@ -441,6 +513,7 @@ case "${1:---check}" in
   --install) MODE=install ;;
   --remove)  MODE=remove ;;
   --mic)     MODE=mic ;;
+  --profile) MODE=profile ;;
   --helpers) MODE=helpers ;;
   -h|--help)
     sed -n '2,/^set -uo/p' "$0" | sed 's/^# \?//; $d'
@@ -463,6 +536,7 @@ case "$MODE" in
   install) do_install ;;
   remove)  do_remove ;;
   mic)     do_mic ;;
+  profile) do_profile ;;
   helpers) do_helpers ;;
 esac
 

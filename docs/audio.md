@@ -18,8 +18,9 @@
 >   the fault is downstream. See the section above for the evidence.
 > - **Internal speakers: FIXED** — `power_save=0` plus the DKMS driver. The
 >   4-channel `analog-surround-40` enumeration is **BROKEN**; `analog-stereo`
->   is the working one. WirePlumber reverts to the 4-channel profile often
->   enough that this needs re-checking after any audio daemon restart.
+>   is the working one. WirePlumber stores the last profile and restores it at
+>   startup, so a session that ended on 4.0 comes back as 4.0. Fixed and
+>   persisted with `imac-audio --profile`; `imac-audio --check` reports it.
 
 This repository covers two things: the seamless tiled 5K display, and the
 internal audio. This page is the audio half — how the Apple CS8409 codec is
@@ -248,9 +249,9 @@ Cause: `~/.config/wireplumber/wireplumber.conf.d/51-imac-surround.conf` forced
 monitor.alsa.rules = [ { matches = [ … ], actions = { update-props = { … } } } ]
 ```
 
-WirePlumber **0.4 array syntax**. On 0.5+/1.6 this is not honoured, and the profile
-it half-applied produced a playback-only graph. The port itself is present and
-fine: `analog-input-internal-mic`, priority 8900. `pactl set-card-profile
+WirePlumber **0.4 array syntax**, which the version in use at the time did not
+apply. The profile it half-applied produced a playback-only graph. The port
+itself is present and fine: `analog-input-internal-mic`, priority 8900. `pactl set-card-profile
 alsa_card.pci-0000_00_1f.3 output:analog-stereo+input:analog-stereo` creates the
 node immediately.
 
@@ -607,6 +608,44 @@ different paths. Only the 3-4 path misbehaves.
 Be aware the sink name can change underneath you. **Anything that hardcodes
 `analog-surround-40` will silently stop matching** when it flips to
 `analog-stereo`, and vice versa.
+
+### Why it comes back as 4.0 after a restart, and the fix
+
+WirePlumber does not re-rank the card on every boot. Its order is
+`find-stored-profile` → `find-preferred-profile` → `find-best-profile`, so a
+**saved profile wins**. If the last session ended on `analog-surround-40`
+(or an old config forced it once), the next boot restores it — which is why
+`device.profile` in the config file can look correct while the active profile
+is still 4.0.
+
+The state lives in two places and must agree:
+
+```bash
+# what is live
+pactl list cards | awk '/pci-.*_00_1f\.3/{f=1} f&&/Active Profile:/{print;exit}'
+
+# what will be restored at startup
+pw-metadata -n default-profile | grep 00_1f.3
+grep 00_1f.3 ~/.local/state/wireplumber/default-profile
+```
+
+The fix is one command, and it updates the live profile **and** the saved one:
+
+```bash
+imac-audio --profile     # set Analog Stereo Duplex, persist it, verify both
+```
+
+The permanent config is
+`~/.config/wireplumber/wireplumber.conf.d/51-imac-audio-profile.conf`: a
+`monitor.alsa.rules` block that requests the duplex profile, plus a
+`device.profile.priority.rules` block that ranks it above surround-40. The
+ranking only decides a *fresh* state — it cannot override a saved 4.0 — so the
+metadata fix still matters.
+
+`device.profile` in that file is honoured — it is visible on the device before
+any profile is applied — but it loses to the saved profile above. It is not, on
+its own, a fix. `imac-audio --check` reports the live profile; `imac-audio
+--profile` sets the live and saved profiles together.
 
 ### The EQ cannot run: filter-chain fails to initialise
 

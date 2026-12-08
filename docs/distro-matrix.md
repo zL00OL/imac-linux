@@ -20,7 +20,8 @@ The honest summary. A blank cell means nobody has checked, not that it works.
 | A2115 / Ellesmere | 7.3+ | any | no | — | — | — | patch will not apply |
 | A2115 / 580X | any | any | ? | ? | ? | ? | **UNTESTED** |
 | iMac18,3 | any | any | ? | ? | ? | ? | **UNTESTED** |
-| Any | any | Fedora / Debian / Arch / NixOS | ? | ? | ? | ? | **UNTESTED** |
+| A2115 / Ellesmere | 7.2.9 (nixpkgs pin) | NixOS | patch stack applies; **not booted on metal** | — | — | speakers via in-tree driver; headset capture not packaged | **FLAKE BUILDS, VM TESTED** |
+| Any | any | Fedora / Debian / Arch | ? | ? | ? | ? | **UNTESTED** |
 
 Notes on the rows:
 
@@ -123,6 +124,17 @@ Beyond the patch and the parameter, nothing else was needed on the reference
 system: no EDID override, no per-connector fixes. If you *do* get a seam with
 the patch applied, the likely difference is **fractional scaling** — force scale
 `1` first.
+
+### NixOS (experimental)
+
+The `nixos/` directory and the root `flake.nix` express the same six patches as
+`boot.kernelPatches` on `linuxPackages_7_2`, with `amdgpu.tiled_stitch=-1` and
+`acpi_backlight=video` in `boot.kernelParams`. nixpkgs is pinned to the last
+commit that still ships **7.2.9**, because the patch stack targets that series.
+
+Verified: the flake installs and boots a Plasma 6 Wayland VM, and all six
+patches apply to pristine 7.2.9 at `--fuzz=0`. Not verified: the panel,
+backlight, ICC profile, and headset capture. See `nixos/README.md`.
 
 ## Tier 3: distro-specific, do not port
 
