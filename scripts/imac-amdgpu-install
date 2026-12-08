@@ -110,11 +110,9 @@ if [ ! -d "$SRC" ]; then
   fi
 fi
 
-# srcversion of the module this script produces. Recorded from the running
-# 7.2.8 build. A different kernel will produce a different one, so this is used
-# only to recognise the OUTPUT of a previous successful run of this script, never
-# to decide whether a build is required.
-KNOWN_PATCHED_SRCVERSION=31F26E96354E3264CF28120
+# The stock module's srcversion is the one value that means "no 5K". A patched
+# build's value changes every time the same patches are rebuilt, so it is never
+# compared here - only the stock value is.
 STOCK_SRCVERSION=4BFAA1013BED7E3FB557CF0
 
 mod_srcversion(){
