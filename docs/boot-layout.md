@@ -280,14 +280,15 @@ BootOrder: 0000,0001,0080,0002
 ```
 
 **openSUSE is still first.** Boot NixOS once with:
-
 ```bash
 sudo efibootmgr -n 0002 && sudo reboot
 ```
 
 If Apple firmware ignores `BootNext` and comes back into openSUSE, hold Option
-at the chime and pick the `NIXOSESP` volume. To make NixOS permanent only after
-it proves itself:
+at the chime and pick the `NIXOSESP` volume. Simpler on this machine: the NixOS
+pair was also copied onto `p1`, so **NixOS is in the normal systemd-boot menu**
+(see below) and can be picked with the arrow keys. To make NixOS permanent only
+after it proves itself:
 
 ```bash
 sudo efibootmgr -o 0002,0000,0001,0080
@@ -305,6 +306,34 @@ grep options /boot/efi/loader/entries/zz-7.2.8-noply-splash.conf
 
 Keep the UUID form. Any future partition-number change then needs no entry edit.
 A `.bak-before-fix` copy of the broken entry is kept next to it.
+
+### NixOS in the openSUSE menu (stopgap, 2026-12-08)
+
+Apple firmware ignored `BootNext`, and `p1`'s systemd-boot only reads `p1`. To
+get NixOS into the menu that actually appears, its kernel pair was copied onto
+`p1`:
+
+```
+/boot/efi/nixos/<hash>-linux-7.2.9-bzImage.efi      13.5 MiB
+/boot/efi/nixos/<hash>-initrd-linux-7.2.9-initrd.efi 75.7 MiB
+/boot/efi/loader/entries/nixos-7.2.9.conf
+```
+
+`loader.conf` still defaults to `zz-7.2.8-noply-splash.conf`, so openSUSE boots
+unless NixOS is chosen in the 15-second menu. `bootctl list` confirms both.
+
+**This costs 89 MiB of the 197 MiB ESP: 9 MiB remain (96% full).** Do not install
+an openSUSE kernel update while this copy exists — that is the failure mode at
+the top of this page. Remove it first (the NixOS install on `p3`/`p7` and its
+own EFI entry are unaffected):
+
+```bash
+sudo rm -f /boot/efi/loader/entries/nixos-7.2.9.conf
+sudo rm -rf /boot/efi/nixos
+```
+
+Once NixOS is trusted and made the default EFI entry, this stopgap can go; the
+`p3` ESP is 1 GiB and holds its own pair comfortably.
 
 ### Verify the NixOS side before trusting it
 

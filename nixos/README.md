@@ -171,6 +171,13 @@ openSUSE keeps `p1` (ESP), `p4` (XBOOTLDR) and `p5` (root); macOS keeps `p2`.
 The new EFI entry is `Linux Boot Manager` (`systemd-bootx64.efi` on `p3`),
 appended **after** the openSUSE entries in `BootOrder`.
 
+Because Apple firmware ignored `BootNext` here, the same kernel pair was also
+copied onto `p1` and added as `loader/entries/nixos-7.2.9.conf`, so NixOS is
+selectable in the normal boot menu while openSUSE stays the 15-second default.
+That copy uses ~89 MiB and leaves the openSUSE ESP 96% full — remove it before
+any openSUSE kernel update (the removal commands are on the ESP and in
+`docs/boot-layout.md`).
+
 Two things to know before managing the install from inside NixOS:
 
 - `/home/ilya` on NixOS is a fresh btrfs subvolume, not the openSUSE home. The
