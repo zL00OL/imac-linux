@@ -24,6 +24,16 @@
   services.displayManager.sddm.wayland.enable = true;
   services.displayManager.defaultSession = "plasma";
 
+  # The Wayland greeter runs as the sddm user, and nixpkgs does not add it to
+  # video/render. Without that it cannot open /dev/dri, Mesa gets no EGL
+  # device, and the greeter crash-loops in libPlasmaQuick ("Everything else
+  # failed. Need to put Greeter in emergency mode.").
+  users.users.sddm.extraGroups = [ "video" "render" ];
+
+  # AirPods are the primary audio output. Without this the adapter is dead.
+  hardware.bluetooth.enable = true;
+  hardware.bluetooth.powerOnBoot = true;
+
   services.pipewire = {
     enable = true;
     alsa.enable = true;
