@@ -20,7 +20,7 @@ The honest summary. A blank cell means nobody has checked, not that it works.
 | A2115 / Ellesmere | 7.3+ | any | no | — | — | — | patch will not apply |
 | A2115 / 580X | any | any | ? | ? | ? | ? | **UNTESTED** |
 | iMac18,3 | any | any | ? | ? | ? | ? | **UNTESTED** |
-| A2115 / Ellesmere | 7.2.9 (nixpkgs pin) | NixOS | patch stack applies; **not booted on metal** | — | — | speakers via in-tree driver; headset capture not packaged | **FLAKE BUILDS, VM TESTED** |
+| A2115 / Ellesmere | 7.2.9 (nixpkgs pin) | NixOS | patch stack applies **and builds**; module has `tiled_stitch`; **not booted on metal** | — | — | speakers via in-tree driver; headset capture not packaged | **KERNEL BUILT, VM TESTED** |
 | Any | any | Fedora / Debian / Arch | ? | ? | ? | ? | **UNTESTED** |
 
 Notes on the rows:

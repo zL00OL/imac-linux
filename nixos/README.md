@@ -42,6 +42,17 @@ On 2026-12-08, in the development VM:
 - All six patches apply to a pristine **7.2.9** tree at `--fuzz=0`, in order,
   and introduce `tiled_stitch` in `drivers/gpu/drm/amd/`. This is the same
   result the openSUSE tree produced, from upstream source rather than SUSE's.
+- **The patched kernel builds on the real machine's CPU and the module is
+  correct.** `nix build .#imac-kernel` produced `linux-7.2.9` locally; the
+  resulting `amdgpu.ko` reports
+  `parm=tiled_stitch:Stitch supported Apple iMac 5K dual-tile panels…` and
+  `vermagic=7.2.9`. Verify any rebuild with:
+
+  ```bash
+  M=$(find "$(nix build --no-link --print-out-paths .#imac-kernel)/lib/modules" \
+        -name amdgpu.ko.xz)
+  xz -dc "$M" > /tmp/amdgpu.ko && readelf -p .modinfo /tmp/amdgpu.ko | grep tiled_stitch
+  ```
 
 ## What has NOT been verified
 
