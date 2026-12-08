@@ -22,7 +22,16 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  outputs = { self, nixpkgs, home-manager, ... }:
+  # A second, separately pinned nixpkgs used for exactly one package:
+  # opencode. The 26.05 pin above ships opencode 1.15.10 (V1), whose sessions
+  # cannot be imported from the V2 export used on the openSUSE side. This rev
+  # has 2.4.4, which speaks the V2 session format.
+  #
+  # This is not "updating" the main nixpkgs: the pinned input above is
+  # untouched. Do not make the kernel or the system packages come from here.
+  inputs.nixpkgs-unstable.url = "github:NixOS/nixpkgs/9166c1c574e359658c018c4a8a852ded7e553a18";
+
+  outputs = { self, nixpkgs, nixpkgs-unstable, home-manager, ... }:
     let
       system = "x86_64-linux";
       imac = nixpkgs.lib.nixosSystem {
@@ -31,6 +40,14 @@
           ./nixos/imac.nix
           home-manager.nixosModules.home-manager
           {
+            # One package from the newer pin; everything else, including the
+            # kernel, stays on the 7.2.9 nixpkgs.
+            nixpkgs.overlays = [
+              (final: prev: {
+                opencode = nixpkgs-unstable.legacyPackages.${system}.opencode;
+              })
+            ];
+
             home-manager.useGlobalPkgs = true;
             home-manager.useUserPackages = true;
             home-manager.backupFileExtension = "hm-backup";
