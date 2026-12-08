@@ -18,12 +18,16 @@
 
 Two terms appear everywhere below and are worth defining once:
 
-- **ESP** — the EFI System Partition, `/boot/efi` (p1). **197 MiB**, and it holds
-  exactly **one** kernel+initrd pair. This is the binding constraint on updates:
-  two kernels do not fit, and this is why a kernel update has to prune carefully.
-- **XBOOTLDR** — a second FAT partition, `/boot/efi-xbootldr` (p6), 3.8 GiB, used
-  for staging. systemd-boot on this machine reads **only the ESP**, so anything
-  placed solely on XBOOTLDR is not bootable.
+- **ESP** — the EFI System Partition that systemd-boot reads, `/boot/efi` (p1).
+  **197 MiB**, and normally holds exactly **one** openSUSE kernel+initrd pair.
+  This is the binding constraint on updates: two kernels do not fit, and this is
+  why a kernel update has to prune carefully. On this machine it also carries a
+  temporary copy of the NixOS pair so NixOS is selectable from the same menu;
+  that copy is why the partition is 96% full and must be removed before any
+  openSUSE kernel update (see `docs/boot-layout.md`).
+- **XBOOTLDR** — a second FAT partition, `/boot/efi-xbootldr` (p4 after the
+  2026-10 renumber), 3.7 GiB, used for staging. systemd-boot on this machine
+  reads **only the ESP**, so anything placed solely on XBOOTLDR is not bootable.
 
 ## Two routes, one machine
 
@@ -167,7 +171,8 @@ sudo ./scripts/imac-verify
 #    Back up the root partition - that is where set_os-patched kernels and the
 #    boot entries live, and it is the thing you cannot rebuild under time
 #    pressure. 338G free on the reference machine; check yours with df -h /.
-sudo dd if=/dev/nvme0n1p4 of=/mnt/doomsday/root-$(date +%Y%m%d).img bs=64M \
+#    Root is p5 (p4 is XBOOTLDR; see docs/boot-layout.md for the renumber).
+sudo dd if=/dev/nvme0n1p5 of=/mnt/doomsday/root-$(date +%Y%m%d).img bs=64M \
         conv=fsync status=progress
 sync && sudo md5sum /mnt/doomsday/root-*.img | sudo tee /mnt/doomsday/SHA256SUMS
 

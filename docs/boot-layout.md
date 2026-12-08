@@ -10,7 +10,7 @@ bootloader only ever looks at the ESP.**
 
 ```
 p1  ESP       197 MiB   /boot/efi          holds the loader, entries, and ONE kernel pair
-p6  XBOOTLDR  3.8 GiB   /boot/efi-xbootldr  correct type BC13C2FF..., staging and rollback copies
+p4  XBOOTLDR  3.7 GiB   /boot/efi-xbootldr correct type BC13C2FF..., staging and rollback copies
 ```
 
 `BC13C2FF-59E6-4262-A352-B275FD6F7172` is the XBOOTLDR partition type.
