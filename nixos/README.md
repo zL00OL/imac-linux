@@ -193,11 +193,62 @@ layout, `kwinoutputconfig.json` (the 5K scale), `kwinrulesrc`, `konsolerc` and
 the Konsole profiles/colour schemes, Krohnkite, and Stellarium's `config.ini`
 (the fixed location 55.851967, 37.623003 / 172 m / Europe/Moscow).
 
-Static files (the Xwayland Video Bridge window hider) are symlinked, since no
-application rewrites them.
+The OpenCode CLI config and theme (`~/.config/opencode/cli.json`, `themes/`)
+are seeded the same way. Its session database and `auth.json` are *not*: those
+are per-machine state under `~/.local/share/opencode`.
+
+`hide-videobridge-window` is not a file at all — it is a package in
+`home.packages`, and the autostart entry calls it by name.
 
 Browser extensions such as Dark Reader are not system configuration; they live
 in the browser profile.
+
+## Sharing with the stable system
+
+OpenSUSE remains the stable system, so NixOS needs to reach it for one-off
+copies. `nixos/imac.nix` mounts the openSUSE home **read-only** at
+`/mnt/suse-home`:
+
+```nix
+fileSystems."/mnt/suse-home" = {
+  device = "/dev/disk/by-uuid/1706cca7-...";
+  fsType = "btrfs";
+  options = [ "ro" "subvol=@/home" "nofail" "x-systemd.device-timeout=10" ];
+};
+```
+
+`nofail` matters: if that partition is ever removed, NixOS must still boot. Note
+`subvol=@/home`: openSUSE nests `/home` inside `@`, so `subvol=@home` finds
+nothing and, with `nofail`, silently does not mount.
+Never share a live home between two running systems — Plasma rewrites its config
+continuously and both sides would fight. Share documents through the NAS
+(`/mnt/doomsday`), and take one-way copies from this mount.
+
+**Chat sessions** move as files, never through the shared database:
+
+```bash
+# on openSUSE, in the session you want to carry over
+opencode session export <session-id> > ~/imac-chat.json
+
+# on NixOS
+imac-import-chat                   # defaults to /mnt/suse-home/ilya/imac-chat.json
+opencode --session <session-id>
+```
+
+The export is a snapshot: chat on one side, export again, import again. Two
+systems chatting from the same import just diverge.
+
+**Provider login** is separate from sessions. `auth.json` holds the API keys:
+
+```bash
+install -Dm600 /mnt/suse-home/ilya/.local/share/opencode/auth.json \
+  ~/.local/share/opencode/auth.json
+```
+
+The two systems run different OpenCode patch versions (2.4.5 on openSUSE,
+2.4.4 from the second pinned nixpkgs input). That is fine for session files —
+import was tested across the pair — but it is the reason not to share a live
+database.
 
 ## The 4-channel audio trap also applies here
 
@@ -206,7 +257,7 @@ The internal codec has two enumerations. `Analog Surround 4.0` misbehaves;
 was last saved.
 
 The flake now installs the same rule used on openSUSE
-(`51-imac-audio-profile.conf`): it asks for
+(`51-imac-audio.conf`): it asks for
 `output:analog-stereo+input:analog-stereo` and ranks it first, so a reset state
 cannot fall back to surround-40. A *saved* non-stereo profile still wins over
 the rule — if the install has one, select "Analog Stereo Duplex" in the applet

@@ -86,6 +86,26 @@ in
     '')
   ];
 
+  # --- the other operating system ----------------------------------------
+  #
+  # openSUSE stays the stable system on this machine while NixOS is proven, so
+  # NixOS needs to see the stable home for one-off copies: the OpenCode export,
+  # auth.json, documents. Read-only and nofail: if the partition is ever
+  # removed, NixOS still boots. Never share a live home directory between two
+  # running systems — use the NAS for documents and this mount for taking
+  # copies.
+  #
+  # The subvolume is `@/home`, not `@home`: openSUSE nests /home *inside* @, so
+  # the path from the filesystem root goes through @. (`subvol=@home` fails with
+  # "fsconfig() failed: No such file or directory" — and with nofail that is a
+  # silent non-mount.) openSUSE's own fstab says /@home, which does not exist
+  # either; do not copy it.
+  fileSystems."/mnt/suse-home" = {
+    device = "/dev/disk/by-uuid/1706cca7-206b-4c12-b596-f5079d2d024f";
+    fsType = "btrfs";
+    options = [ "ro" "subvol=@/home" "nofail" "x-systemd.device-timeout=10" ];
+  };
+
   # The BCM4364 does not come back from suspend: the interface survives but the
   # radio is deaf (scans return nothing). A driver reload is enough, and
   # NetworkManager reconnects on its own. Sleep is blocked by imac-power.nix

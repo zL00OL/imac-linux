@@ -45,7 +45,8 @@ let
     set -eu
     if [ "''${1:-}" != "--force" ]; then
       echo "usage: imac-reseed-dotfiles --force" >&2
-      echo "Replaces the KDE, Konsole and Stellarium files with the flake's copies." >&2
+      echo "Replaces the seeded ~/.config files (KDE, Konsole, OpenCode)" >&2
+      echo "and Stellarium's config with the flake's copies." >&2
       exit 2
     fi
     backup="$HOME/.imac-dotfiles-backup-$(date +%Y%m%d-%H%M%S)"
@@ -91,6 +92,32 @@ let
       done
     '';
   };
+
+  # Sessions move between the two systems as files, never through a shared
+  # database: SQLite with WAL over CIFS corrupts, and the two systems run
+  # different OpenCode patch versions. Export on the side that has the session,
+  # import on the other.
+  importChat = pkgs.writeShellApplication {
+    name = "imac-import-chat";
+    runtimeInputs = [ pkgs.opencode pkgs.coreutils ];
+    text = ''
+      file=''${1:-/mnt/suse-home/ilya/imac-chat.json}
+
+      if [ ! -r "$file" ]; then
+        echo "cannot read $file" >&2
+        echo >&2
+        echo "Export it on the system that owns the session:" >&2
+        echo "  opencode session export <session-id> > ~/imac-chat.json" >&2
+        echo >&2
+        echo "Otherwise pass the path: imac-import-chat /path/to/export.json" >&2
+        exit 1
+      fi
+
+      # The session is attached to a project; importing with the same directory
+      # keeps it in the same project instead of creating a second one.
+      exec opencode session import "$file" --directory "$HOME"
+    '';
+  };
 in
 {
   home.username = "ilya";
@@ -99,6 +126,7 @@ in
 
   home.packages = [
     hideVideoBridge
+    importChat
     reseed
     pkgs.xdotool
     pkgs.xprop
@@ -113,6 +141,9 @@ in
   # rest of ~/.config/autostart anyway.
 
   # Not managed here:
+  #   - OpenCode's session database and auth.json are per-machine state under
+  #     ~/.local/share/opencode; only ~/.config/opencode is seeded. Sessions
+  #     travel as exports (imac-import-chat).
   #   - Dark Reader and the other browser extensions live in the browser
   #     profile, not in the system.
   #   - Material You colour generation is a pip-installed tool on the

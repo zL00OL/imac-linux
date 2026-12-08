@@ -48,6 +48,11 @@ Route A is the mature path. Route B is newer: it is running daily-driver shape,
 but its remaining gaps (headset capture, suspend, cold boot) are listed honestly
 in `nixos/README.md` rather than hidden here.
 
+On the reference machine both are installed, and **openSUSE is still the default
+boot entry** — NixOS is one menu entry away, used as a lab with a promotion path.
+The two do not share a home directory; `nixos/README.md` explains the read-only
+mount used for one-way copies and how chat sessions move between them.
+
 Both routes assume the same constraints:
 
 - **The 5K patches are pinned to the 7.1.x–7.2.x amdgpu series.** They refuse to
