@@ -32,20 +32,20 @@ the machine.
 | Distro | openSUSE Tumbleweed-Slowroll — **VERIFIED** |
 | Kernel | `7.2.8-1-default` — **VERIFIED, running since 2026-10-10** |
 | Previous kernel | `7.2.7-1-default` — rollback pair on the XBOOTLDR |
+| Installed, not booted | `7.3.7-1-default` — outside the 7.1/7.2 patch range; do not select |
 | Firmware | 2094.80.5.0.0, released 2025-12-23 — **VERIFIED** |
 | Board | `Mac-AA95B1DDAB278B95` — **VERIFIED** |
 | Desktop | KDE Plasma 6 on Wayland (`kwin6-6.7.5`) — **VERIFIED** |
 | Initramfs generator | dracut 112 — **VERIFIED** |
 | Bootloader | systemd-boot 261.2 — **VERIFIED** |
 
-**This machine previously ran `7.2.2-1-default`.** It has since moved to
-`7.2.7-1-default`, and that move changed the picture substantially: `tiled_stitch`
-is now upstream, so most of the vendored patch stack is no longer required. See
-[The patches](#all-six-are-still-needed) below for exactly what is still needed.
+**This machine previously ran `7.2.2-1-default`, then `7.2.7-1-default`.** It
+now runs `7.2.8-1-default`. The move changed the layout substantially, but all
+six patches are still required on 7.2.8 — see
+[All six are still needed](#all-six-are-still-needed).
 
-Earlier kernel: `7.2.2-1-default`. Anything in this repository that names
-`7.2.2` and is not explicitly historical describes a configuration the machine
-no longer runs.
+Anything in this repository that names `7.2.2` or `initrd-stackC` and is not
+explicitly historical describes a configuration the machine no longer runs.
 
 ## Display — the 5K path
 
@@ -56,7 +56,7 @@ no longer runs.
 | sysfs readback | `-1` — **VERIFIED** |
 | `tiled_stitch` provenance | **NOT upstream** — in both source trees, absent from both shipped modules |
 | amdgpu in use | `updates/amdgpu.ko.zst`, our build — **VERIFIED** |
-| amdgpu srcversion (loaded) | `31F26E96354E3264CF28120` — **VERIFIED** |
+| amdgpu srcversion (loaded) | `70C2409EDF22B8230F4866C` — **VERIFIED (2026-12-08; rebuilt 2026-11-12)** |
 | amdgpu srcversion (stock 7.2.8) | `4BFAA1013BED7E3FB557CF0` — **VERIFIED, not loaded** |
 | Driver | i915 for the iGPU, amdgpu for the panel — **VERIFIED** |
 
@@ -71,8 +71,12 @@ modinfo -n amdgpu                     # which file is being used
 modinfo -p amdgpu | grep tiled_stitch # 1 = patched, 0 = stock
 ```
 
-The stock module reports `4BFAA1013BED7E3FB557CF0`; ours reports
-`31F26E96354E3264CF28120` on 7.2.8 and `6A1BCCFD6F2E5A1A8F4807D` on 7.2.7.
+The stock module reports `4BFAA1013BED7E3FB557CF0`. A patched build's srcversion
+changes whenever the same patches are rebuilt, so one value is not the patched
+identity: 7.2.8 has reported both `31F26E96354E3264CF28120` (first build) and
+`70C2409EDF22B8230F4866C` (2026-11-12 rebuild), and 7.2.7 reported
+`6A1BCCFD6F2E5A1A8F4807D`. The stable tests are the `updates/` path and the
+presence of `tiled_stitch`.
 
 **`modinfo -p` silently fails on compressed `.zst` modules** and prints nothing,
 which reads as "parameter absent". Decompress first:
@@ -88,17 +92,14 @@ This inverts the arrangement documented for 7.2.2, and the two are easy to
 confuse:
 
 ```
-loaded amdgpu srcversion : 6A1BCCFD6F2E5A1A8F4807D
-disk  updates/amdgpu.ko.zst srcversion : 6A1BCCFD6F2E5A1A8F4807D   <- loaded
-disk  kernel/.../amdgpu.ko.zst  srcversion : 86C160C394A6D7A81481099  <- stock, unused
+loaded amdgpu srcversion : 70C2409EDF22B8230F4866C
+disk  updates/amdgpu.ko.zst srcversion : 70C2409EDF22B8230F4866C   <- loaded
+disk  kernel/.../amdgpu.ko.zst  srcversion : 4BFAA1013BED7E3FB557CF0  <- stock, unused
 ```
 
-The patched module in `updates/` still wins, so the vendored patch stack is
-**still what is running** — it has simply become unnecessary, because upstream
-now covers the part that mattered most. The `docs/tiled-5k.md` instructions for
-building `amdgpu.ko` from source still apply; what has changed is that a stock
-7.2.7 module would very likely work too. That has not been tested by removing
-the patched module, so treat it as **UNTESTED** rather than proven.
+The patched module in `updates/` is what runs. The six patches are still
+required on 7.2.8 — see [All six are still needed](#all-six-are-still-needed) —
+and a stock module does not provide `tiled_stitch`.
 
 ### `tiled_stitch` is NOT upstream
 
@@ -189,10 +190,11 @@ root=/dev/nvme0n1p4 amdgpu.tiled_stitch=-1 acpi_backlight=video security=selinux
 `acpi_backlight=video` is what makes the brightness slider work — see
 `docs/brightness.md`.
 
-The entry that produced this lives in `/boot/efi/loader/entries/aaa-igpu-setos.conf`
-and is the **only** entry on the ESP. That is deliberate: while a stock entry
-sits alongside it, systemd-boot selects the stock one and the iGPU silently goes
-away.
+The entry that produced this is the **only** entry on the ESP — currently
+`/boot/efi/loader/entries/zz-7.2.8-noply-splash.conf`; the kernel-post hook
+writes `aaa-igpu-setos.conf` for the same purpose. That is deliberate: while a
+stock entry sits alongside it, systemd-boot selects the stock one and the iGPU
+silently goes away.
 
 ## Audio — the codec path
 
@@ -200,8 +202,8 @@ away.
 |---|---|
 | Codec module | DKMS `snd-hda-macbookpro/0.2` — **VERIFIED** |
 | Installs to | `/usr/lib/modules/<k>/updates/` — **VERIFIED** |
-| Loaded srcversion | `5957235DD0C11693189E2C5` — **VERIFIED** |
-| Registered for | `7.2.7-1-default` — **VERIFIED** |
+| Loaded srcversion | `3731CF0B3800E15F8A442C8` — **VERIFIED** |
+| Registered for | `7.2.8-1-default` — **VERIFIED** (also built for 7.2.7 and 7.2.9) |
 | Working speakers | 2-channel `analog-stereo` — **VERIFIED** |
 | Broken speakers | 4-channel `analog-surround-40` (woofer path) — **VERIFIED** |
 | `dkms` version | 3.3.0 — **VERIFIED** |

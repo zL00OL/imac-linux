@@ -9,17 +9,19 @@ to several dead ends below and the wrong ones look convincing.
 
 ## The fix
 
-Both boot entries carry it. On this machine there is no `/etc/default/grub`;
-the entries are hand-maintained BLS files, which is why the parameter must be
-edited in both places:
+The ESP holds a single, hand-maintained BLS entry, and it carries the parameter.
+There is no `/etc/default/grub` on this machine:
 
 ```
-/boot/efi-xbootldr/loader/entries/5k-727.conf
-/boot/efi-xbootldr/loader/entries/5k-722.conf
+/boot/efi/loader/entries/zz-7.2.8-noply-splash.conf
 
-options root=UUID=… rootflags=subvol=@/.snapshots/1/snapshot \
-        amdgpu.tiled_stitch=-1 acpi_backlight=video
+options root=/dev/nvme0n1p4 amdgpu.tiled_stitch=-1 acpi_backlight=video \
+        security=selinux selinux=1 mitigations=auto
 ```
+
+The entry is on the ESP, not the XBOOTLDR: systemd-boot only reads the ESP. If a
+kernel update regenerates or replaces the entry, `acpi_backlight=video` must be
+put back.
 
 ## What was actually wrong
 

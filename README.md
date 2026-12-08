@@ -92,9 +92,9 @@ they will not apply and must be re-ported by a human. See
 > healthy display at the wrong resolution and logs nothing:
 >
 > ```bash
-> cat /sys/module/amdgpu/srcversion    # 31F26E96354E3264CF28120 = ours (7.2.8)
->                                     # 6A1BCCFD6F2E5A1A8F4807D = ours (7.2.7)
->                                     # 4BFAA1013BED7E3FB557CF0 = stock
+> cat /sys/module/amdgpu/srcversion    # 70C2409EDF22B8230F4866C = ours (7.2.8 rebuild)
+>                                     # 4BFAA1013BED7E3FB557CF0 = stock -> one tile
+>                                     # a rebuild changes the patched value; only the stock value is fixed
 > modinfo -n amdgpu                   # .../updates/ = ours;  .../kernel/ = stock
 > modinfo -p amdgpu | grep -c tiled_stitch   # must be 1
 > ```

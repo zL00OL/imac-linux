@@ -64,7 +64,7 @@ a tool that cannot read the file. Decompress first, as above.
 
 ```bash
 # loaded driver
-cat /sys/module/amdgpu/srcversion                       # 31F26E96... = ours
+cat /sys/module/amdgpu/srcversion                       # anything except 4BFAA101... = ours
                                                           # 4BFAA101... = stock
 # and where it came from
 modinfo -n amdgpu          # .../updates/amdgpu.ko.zst  = ours
@@ -485,15 +485,18 @@ The loaded module matches **none** of the three files in that directory
 byte-identical, 6826583 bytes), and `rpm -V kernel-default` reports the package
 intact.
 
-The patched module is **embedded in the initramfs**:
+The patched module is installed into `updates/` and carried in the initramfs, so
+the same build is what the kernel loads:
 
 ```
-$ lsinitrd /boot/efi/opensuse-slowroll/7.2.2-1-default/initrd-stackC | grep amdgpu/amdgpu
+$ modinfo -n amdgpu
+/usr/lib/modules/7.2.8-1-default/updates/amdgpu.ko.zst
+$ lsinitrd /boot/efi/opensuse-slowroll/7.2.8-1-default/initrd-noply | grep amdgpu/amdgpu
 amdgpu/amdgpu.ko.zst
 ```
 
 That is also why the running driver emits messages that exist nowhere in the
-on-disk copies or in the 7.2.7 source tree:
+stock source tree:
 
 ```
 APPLE5K: link-health build=post-commit-recovery checks=8 recoveries=2
@@ -506,19 +509,20 @@ TILED_STITCH: exposed only stitched mode 5120x2880 on eDP-1 (tile 2x2)
 
 ```bash
 cat /sys/module/amdgpu/srcversion
-modinfo -F srcversion amdgpu
+modinfo -n amdgpu
 dmesg | grep -m3 -E 'APPLE5K|TILED_STITCH'
 ```
 
-If `APPLE5K` lines appear, the initramfs patch is active. Do **not** install a
-second patched `amdgpu.ko` into `/lib/modules` — the initramfs copy is already
-the one in use, and the two will not agree.
+If `APPLE5K` lines appear, the patched display code is active. Do not let a
+rebuild replace `updates/amdgpu.ko.zst` with the stock module, and rebuild the
+initramfs after installing it: on 7.2.8 both copies must be ours, while the stock
+module stays under `kernel/...`.
 
 ### Consequence
 
-`initrd-stackC` is not optional. It carries the display patch. Rebuilding it
-from a stock kernel would leave the machine with a 4K panel and, historically,
-an unreachable boot.
+The initramfs is not optional. It carries the display patch. Rebuilding it from
+a kernel tree without our module would leave the machine with a single-tile
+panel and, historically, an unreachable boot.
 
 ---
 
@@ -540,17 +544,16 @@ number of retry attempts allotted before giving up on AUX wake is too low, so
 link training gives up before the panel has finished waking. Their fix raises
 the attempt counts, not the timeouts, and was validated on two machines.
 
-Current values in the 7.2.7 source on this system:
+Current values in the 7.2.8 source tree on this system
+(`/usr/src/linux-7.2.8-1`):
 
 | File | Setting | Value |
 |---|---|---|
-| `link_dpms.c:80` | `LINK_TRAINING_ATTEMPTS` | 4 |
-| `link_detection.c:68` | `LINK_TRAINING_MAX_VERIFY_RETRY` | 2 |
+| `link_dpms.c:81` | `LINK_TRAINING_ATTEMPTS` | 4 |
+| `link_detection.c:70` | `LINK_TRAINING_MAX_VERIFY_RETRY` | 2 |
 
-**Status: identified, not applied.** Applying it means patching whichever source
-tree produced the `initrd-stackC` amdgpu, which is not currently on disk —
-`/var/cache/5kbuild` was removed once it was confirmed unnecessary for the audio
-driver, and it did contain the built module tree.
+**Status: identified, not applied.** Applying it means patching the 7.2.8 source
+tree and rebuilding both `updates/amdgpu.ko.zst` and the initramfs.
 
 Until this is fixed, treat a long dark or bright screen after power-on as
 **normal, not a hang**: leave it alone. It resolved itself once. Forcing a

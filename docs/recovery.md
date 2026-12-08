@@ -220,7 +220,8 @@ read-only:
 
 ```bash
 cat /sys/module/amdgpu/srcversion
-# 31F26E96354E3264CF28120 = ours (7.2.8)  <- correct
+# 70C2409EDF22B8230F4866C = ours (7.2.8, 2026-11-12 rebuild)  <- correct
+# 31F26E96354E3264CF28120 = ours (7.2.8, first build)
 # 6A1BCCFD6F2E5A1A8F4807D = ours (7.2.7)
 # 4BFAA1013BED7E3FB557CF0 = STOCK, and you have one tile
 
@@ -228,10 +229,11 @@ modinfo -n amdgpu    # .../updates/ = ours; .../kernel/ = stock
 ```
 
 > [!NOTE]
-> Always check `srcversion`, not just the parameter's presence. This build's
-> `modinfo` reads the compressed `.zst` directly and reports `tiled_stitch`
-> correctly, but that is a property of the tool version, not of the module. The
-> srcversion check is unambiguous on any version:
+> Always check the module's identity, not just the parameter's presence. This
+> build's `modinfo` reads the compressed `.zst` directly and reports
+> `tiled_stitch` correctly, but that is a property of the tool version, not of
+> the module. The decisive check is the `updates/` path plus a srcversion that
+> is not the stock value — and a rebuild changes that value:
 > ```bash
 > modinfo -F srcversion /usr/lib/modules/$(uname -r)/updates/amdgpu.ko.zst
 > ```
@@ -361,8 +363,8 @@ sudo bootctl status | head -20
 **What should be there:** exactly one kernel directory and exactly one entry.
 
 ```
-/mnt/opensuse-slowroll/7.2.8-1-default/{linux,initrd}
-/mnt/loader/entries/zz-7.2.8.conf
+/mnt/opensuse-slowroll/7.2.8-1-default/{linux,initrd-noply}
+/mnt/loader/entries/zz-7.2.8-noply-splash.conf
 ```
 
 **If the entry is missing**, write one by hand — it is four lines and needs no
@@ -375,10 +377,13 @@ title      openSUSE $K
 version    $K
 sort-key   02-$K
 linux      /opensuse-slowroll/$K/linux
-initrd     /opensuse-slowroll/$K/initrd
+initrd     /opensuse-slowroll/$K/initrd-noply
 options    root=/dev/nvme0n1p4 amdgpu.tiled_stitch=-1 acpi_backlight=video security=selinux selinux=1 mitigations=auto
 EOF
 ```
+
+Check which initramfs filename the ESP actually holds (`ls /mnt/opensuse-slowroll/$K/`)
+and use that name — this machine's entry references `initrd-noply`.
 
 **If the initramfs is truncated**, copy the known-good one from the XBOOTLDR,
 which systemd-boot does *not* read but which still holds the previous pair:
@@ -386,7 +391,7 @@ which systemd-boot does *not* read but which still holds the previous pair:
 ```bash
 sudo mount /dev/nvme0n1p6 /mnt2
 sudo cp -p /mnt2/opensuse-slowroll/7.2.7-1-default/initrd \
-           /mnt/opensuse-slowroll/7.2.8-1-default/initrd
+           /mnt/opensuse-slowroll/7.2.8-1-default/initrd-noply
 ```
 
 Otherwise rebuild per `docs/kernel-updates.md`.
@@ -460,7 +465,7 @@ Set `sort-key` as well as `default`, because a `default` naming an entry that
 does not exist is silently ignored:
 
 ```bash
-ENTRY=zz-7.2.8.conf
+ENTRY=zz-7.2.8-noply-splash.conf
 for P in /boot/efi /boot/efi-xbootldr; do
   printf 'timeout 30\ndefault %s\nconsole-mode max\n' "$ENTRY" > "$P/loader/loader.conf"
 done
@@ -526,11 +531,10 @@ you want the boot seconds back, remove `rd.plymouth=1` from the entry.
 
 Brightness depends on `acpi_backlight=video` on the kernel command line. It is
 not a module, not a udev rule and not in `/etc/default/grub` — this machine has
-no such file. It lives only in the hand-maintained BLS entries:
+no such file. It lives only in the hand-maintained BLS entry on the ESP:
 
 ```
-/boot/efi-xbootldr/loader/entries/5k-727.conf
-/boot/efi-xbootldr/loader/entries/5k-722.conf
+/boot/efi/loader/entries/zz-7.2.8-noply-splash.conf
 ```
 
 So anything that regenerates entries — `kernel-install`, a copied entry, a

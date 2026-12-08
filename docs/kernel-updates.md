@@ -69,7 +69,9 @@ zypper locks                      # this is the check that matters
 
 `/etc/zypp/constraints.d/kernel-block.const` is **not read by zypper**. It was
 present on this machine while `zypper locks` was empty, and 7.3.5 installed
-anyway. Do not rely on it.
+anyway. 7.3.7 landed the same way on 2026-12-06; the lock file was written about
+two hours later, so 7.3.7 remains installed but has never been booted. Do not
+rely on the constraints file.
 
 `imac-update --kernel` removes the lock, refuses to run when the newest repo
 kernel is outside 7.1/7.2, and re-applies the lock after a successful update.
@@ -89,11 +91,11 @@ sudo dkms autoinstall          # build for every installed kernel now
 dkms status                    # verify one line per kernel
 ```
 
-Expected:
+Expected — one line per installed kernel:
 
 ```
-snd-hda-macbookpro/0.2, 7.2.2-1-default, x86_64: installed (Original modules exist)
 snd-hda-macbookpro/0.2, 7.2.7-1-default, x86_64: installed (Original modules exist)
+snd-hda-macbookpro/0.2, 7.2.8-1-default, x86_64: installed (Original modules exist)
 ```
 
 Note `(Original modules exist)`. That is correct and expected — the in-tree
@@ -107,8 +109,10 @@ With `dkms.service` enabled, part 1 is automatic from then on.
 
 ## Part 2 — the patched amdgpu (not automatable, and slower)
 
-This is the 5K display driver. It is not in `/lib/modules`; the only working
-copy is embedded in `initrd-stackC` on the ESP.
+This is the 5K display driver. On 7.2.8 the patched build lives at
+`/usr/lib/modules/<kver>/updates/amdgpu.ko.zst`, and dracut carries it into the
+initramfs (`initrd-noply` on this ESP). Installing the module and rebuilding the
+initramfs are therefore two halves of the same job.
 
 ### Where the patch comes from
 
@@ -209,14 +213,13 @@ modinfo amdgpu.ko | grep -iE '^parm.*(stitch|tile|apple)'
 This is the constraint that decides whether a second kernel fits.
 
 ```
-/dev/nvme0n1p1   197M total   ~91M used   ~107M free
+/dev/nvme0n1p1   197M total   ~98M used   ~100M free
 ```
 
-The existing 7.2.2 directory is ~85M (kernel ~15M + `initrd-stackC` ~70M). A
-second kernel plus a patched initramfs is roughly the same again, so **107M is
-enough but only just.** If a future kernel grows, something on the ESP has to
-go. Check with `du -sh /boot/efi/opensuse-slowroll/*` before assuming there is
-room.
+The current 7.2.8 directory is ~92M (kernel ~17M + `initrd-noply` ~78M). A second
+kernel plus a patched initramfs is roughly the same again, so **it does not fit**:
+the ESP is pruned to one pair and the rollback pair lives on the XBOOTLDR. Check
+with `du -sh /boot/efi/opensuse-slowroll/*` before assuming there is room.
 
 Deleting the Plymouth backup under `/var/cache/imac-boot-backup/` does **not**
 help here — that is on the root filesystem, not the ESP. It frees root space,
@@ -250,10 +253,13 @@ Step 5 is not optional politeness. A kernel that boots to a black or single-tile
 ### Boot entry essentials
 
 ```
-linux   /opensuse-slowroll/<ver>-1-default/linux-<hash>
-initrd  /opensuse-slowroll/<ver>-1-default/initrd-stackC
-options root=UUID=... rootflags=subvol=@/.snapshots/1/snapshot amdgpu.tiled_stitch=-1 mitigations=auto
+linux   /opensuse-slowroll/<ver>-1-default/linux
+initrd  /opensuse-slowroll/<ver>-1-default/<initramfs>
+options root=/dev/nvme0n1p4 amdgpu.tiled_stitch=-1 acpi_backlight=video security=selinux selinux=1 mitigations=auto
 ```
+
+Use the initramfs filename dracut actually wrote: the current 7.2.8 entry uses
+`initrd-noply`. `acpi_backlight=video` is what makes brightness work.
 
 `amdgpu.tiled_stitch=-1` is required. Stock amdgpu has 96 parameters and no
 `tiled_stitch`, so passing it to an unpatched module does nothing useful — but

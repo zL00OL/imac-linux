@@ -15,59 +15,56 @@
 | CPU | Intel Core i5-8500, 6 threads, x86-64 |
 | RAM | 32 GB (2 × 16 GiB, 2667 MT/s); `MemTotal` 31.22 GiB |
 | GPU | AMD Ellesmere / Radeon RX 470-580 family (`polaris10`), 4 GiB VRAM |
-| Kernel driver | `amdgpu`, **patched** (6-patch 5K stack), loaded from `initrd-stackC` |
+| Kernel driver | `amdgpu`, **patched** (6-patch 5K stack), from `updates/` and the initramfs |
 | Display | 5120x2880, tiled by `amdgpu.tiled_stitch=-1` |
 
 ## The amdgpu that is actually loaded
 
-This section previously claimed the opposite of the truth. It is rewritten here
-with the measurement that settles it, because the earlier claim was actively
-dangerous: it told a reader that rebuilding the initramfs was harmless.
-
-### Measured state
+Two `amdgpu` builds exist under `/lib/modules/<kver>/`:
 
 ```
-LOADED module     /sys/module/amdgpu/srcversion = 6BE242C1C62DD79046F2E9A
+updates/amdgpu.ko.zst                           ours, patched       <- loaded
+kernel/drivers/gpu/drm/amd/amdgpu/amdgpu.ko.zst stock               <- unused
+```
+
+`updates/` wins the module search, so `modinfo -n amdgpu` resolves to the patched
+copy. The stable tests are that path and the presence of `tiled_stitch`; the
+srcversion is not stable because a rebuild changes it.
+
+### Measured state (2026-12-08, `7.2.8-1-default`)
+
+```
+LOADED module     /sys/module/amdgpu/srcversion = 70C2409EDF22B8230F4866C
                   97 module parameters (stock has 96; the extra one is tiled_stitch)
 
-/lib/modules copy amdgpu.ko.zst   srcversion = 4FA5DDFCFF3DDAE9F5FE22E
-                                  96 parameters, no tiled_stitch
+updates/amdgpu.ko.zst            srcversion = 70C2409EDF22B8230F4866C  <- ours
+kernel/.../amdgpu.ko.zst         srcversion = 4BFAA1013BED7E3FB557CF0  <- stock
 ```
 
-There are two different `amdgpu` builds on this machine and **the patched one is
-the one that runs**:
+The 7.2.8 module has been rebuilt since the reference measurement
+(`31F26E96354E3264CF28120`), which is why both patched values appear in the
+records. Any value other than the stock one is ours.
 
-- The **`/lib/modules` copy is stock** — byte-identical to the `amdgpu.ko.zst.stock`
-  kept beside it.
-- The **running module is patched**, srcversion `6BE...`, loaded out of the custom
-  initramfs `initrd-stackC` that the boot entry references.
+### The 7.2.2-era confusion this section used to record
 
-### Why the earlier "Stack C is a myth" claim was wrong
-
-It was derived from `modinfo -F srcversion amdgpu`, which resolves a module from
-the `/lib/modules` search tree. That returns `4FA5...` — the **stock** copy. It
-does not report the module actually loaded, because the loaded module did not
-come from `/lib/modules`; it came out of the initramfs.
-
-So the method reported the on-disk stock copy and the conclusion drawn was
-"therefore the running driver is stock." The `6BE...` prefix that the earlier
-notes predicted was right all along, and the note dismissing it as a myth was
-the error.
-
-**This is the same mistake `check-5k.sh` makes.** Judge the running driver by
-`/sys/module/amdgpu/srcversion`, never by `modinfo` alone.
+On 7.2.2 the patched module was loaded from a custom `initrd-stackC` and did not
+exist under `/lib/modules`; `modinfo` therefore reported only the stock copy,
+which led an earlier version of this page to call the running driver stock. That
+layout is gone: on 7.2.8 the module lives in `updates/` and dracut carries it
+into the initramfs. The lesson still holds — judge the running driver by
+`/sys/module/amdgpu/srcversion` plus `tiled_stitch`, not by the mere presence of
+a file.
 
 ### Consequences
 
-- **Do not rebuild or replace `initrd-stackC` casually.** A stock `amdgpu` cannot
-  accept `amdgpu.tiled_stitch` at all — the parameter does not exist in it — so a
-  stock initramfs means losing the second tile and with it the 5120x2880 desktop.
-  See `docs/tiled-5k.md`.
+- **Do not rebuild the initramfs without the patched module.** A stock `amdgpu`
+  cannot accept `amdgpu.tiled_stitch` at all — the parameter does not exist in it
+  — so a stock initramfs means losing the second tile and with it the 5120x2880
+  desktop. See `docs/tiled-5k.md`.
 - The patched build comes from `patches/amdgpu-5k/` in this repository, pinned
   and hashed. See `patches/amdgpu-5k/README.md` and `docs/kernel-updates.md`.
 - Loose files like `~/5k-build-c/amdgpu-stackC-stitch.ko` are leftovers from
-  building it. They are not loaded and not needed; the module that runs lives in
-  the initramfs.
+  the 7.2.2-era builds. They are not loaded and not needed.
 - The patched module must be rebuilt for **every** kernel, and its vermagic must
   match the kernel it is loaded into.
 
@@ -139,11 +136,13 @@ probe several known locations.
   kernel-default`; check with `zypper locks`). The old
   `/etc/zypp/constraints.d/kernel-block.const` file is not read by zypper and
   did not hold anything — 7.3.5 installed while `zypper locks` was empty.
+  7.3.7 landed the same way on 2026-12-06, about two hours before the lock file
+  was written; it is installed but never booted.
 - With `sdbootutil`, the kernel-install hooks are bypassed; the zypper commit
   plugin `imac-kernel-post-zypp` does the set_os patch, ESP prune and amdgpu
   build. See `docs/kernel-updates.md`.
-- ESP (`/boot/efi`) is **197M total, ~38M free** — very tight. It holds the
-  kernel, two initramfs (~70M each), and BLS entries.
+- ESP (`/boot/efi`) is **197M total, ~100M free** right now. It holds one kernel
+  (~17M), one initramfs (~78M) and the BLS entry; a second pair does not fit.
 - A kernel update needs roughly **120M** free; a non-kernel update ~45M.
 - Several old snapper BLS entries can be pruned to make room. They are
   regenerable metadata and `scripts/imac-update` prunes them automatically,

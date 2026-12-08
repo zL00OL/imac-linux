@@ -10,7 +10,7 @@ bootloader only ever looks at the ESP.**
 
 ```
 p1  ESP       197 MiB   /boot/efi          holds the loader, entries, and ONE kernel pair
-p6  XBOOTLDR  3.8 GiB   /boot/efi-xbootldr  correct type BC13C2FF..., currently the rollback pair
+p6  XBOOTLDR  3.8 GiB   /boot/efi-xbootldr  correct type BC13C2FF..., staging and rollback copies
 ```
 
 `BC13C2FF-59E6-4262-A352-B275FD6F7172` is the XBOOTLDR partition type.
@@ -53,8 +53,8 @@ $ bootctl status
             ESP: /boot/efi (..., $BOOT)
          config: /boot/efi//loader/loader.conf
 
-  Current Entry: aaa-7.2.7-verified.conf
-  Default Entry: aaa-7.2.7-verified.conf
+  Current Entry: zz-7.2.8-noply-splash.conf
+  Default Entry: zz-7.2.8-noply-splash.conf
 ```
 
 Only one entry location is listed. An entry placed on the XBOOTLDR is **not seen**
@@ -75,16 +75,17 @@ bootctl status | sed -n '/Boot Loader Entry Locations/,/token/p'
 ## Current arrangement
 
 ```
-ESP   opensuse-slowroll/7.2.8-1-default/{linux,initrd}   <- the bootable pair
-      loader/entries/zz-7.2.8.conf                       <- the only entry, default
-      loader/entries/README-rollback                      <- how to get back to 7.2.7
+ESP   opensuse-slowroll/7.2.8-1-default/{linux,initrd-noply}  <- the bootable pair
+      loader/entries/zz-7.2.8-noply-splash.conf               <- the only entry, default
+      loader/entries/README-rollback                          <- how to get back to 7.2.7
 
-XBLDR opensuse-slowroll/7.2.7-1-default/{linux,initrd}   <- rollback pair, NOT in the menu
+XBLDR opensuse-slowroll/7.2.7-1-default/{linux,initrd}        <- rollback pair, NOT in the menu
+      opensuse-slowroll/7.2.8-1-default/                      <- earlier copies, staging
+      opensuse-slowroll/7.3.5-1-default/                      <- unsupported 7.3 copy
 ```
 
 The 7.2.7 pair cannot be booted from the menu, because the loader does not read
-entries there. `README-rollback` on the ESP has the copy-back commands, and
-Snapper **156** is the pre-upgrade filesystem state.
+entries there. `README-rollback` on the ESP has the copy-back commands.
 
 Verify both pairs before trusting them:
 
@@ -207,7 +208,7 @@ to 3. But a `tries 3` line inside an entry is **rejected**:
 
 ```
 $ bootctl status
-/boot/efi/loader/entries/zz-7.2.8.conf:14: Unknown line 'tries', ignoring.
+/boot/efi/loader/entries/zz-7.2.8-noply-splash.conf:14: Unknown line 'tries', ignoring.
 ```
 
 So there is **no automatic boot-counting fallback** on this setup. If the new
