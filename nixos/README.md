@@ -83,6 +83,41 @@ yet, so **headset (EarPods) capture is silent under this configuration**.
 
 AirPods are Bluetooth and unaffected.
 
+## Wi-Fi: the BCM4364 needs Apple firmware
+
+The wireless card is a Broadcom BCM4364 (`14e4:4464`, subsystem `106b:07bf`),
+driven by the in-kernel `brcmfmac`. It comes up with no interface because no
+distribution's `linux-firmware` contains the Apple blobs, and they are not
+packaged by Nixpkgs either. On the openSUSE side they live in
+`/lib/firmware/updates/brcm/` and are owned by no package.
+
+Three files are therefore vendored in `firmware/brcm/` and installed with
+`hardware.firmware` in `nixos/imac.nix`:
+
+```
+brcmfmac4364b2-pcie.bin       1.0 MiB
+brcmfmac4364b2-pcie.clm_blob  31 KiB
+brcmfmac4364b2-pcie.txt       12 KiB   (boardtype=0x07bf)
+```
+
+They are Apple firmware and not redistributable; `firmware/README.md` records
+where they came from and their checksums.
+
+If Wi-Fi still does not appear after boot, check the driver first:
+
+```bash
+dmesg | grep brcmfmac
+ip link                        # is there a wlan0?
+rfkill list
+```
+
+`Direct firmware load ... failed with error -2` means the blobs are missing;
+`FW failed to initialize` means the `.txt` board file does not match the card.
+
+The same chip is deaf after suspend. `powerManagement.resumeCommands` reloads
+`brcmfmac` on resume, which restores it; NetworkManager reconnects by itself.
+
+
 If headset capture matters, the work is to turn the DKMS source into a
 `linuxPackages_7_2` out-of-tree module and add it with `boot.extraModulePackages`.
 That needs the patch applied to a kernel source tree at build time, which is why

@@ -60,6 +60,34 @@ in
   hardware.enableRedistributableFirmware = true;
   services.xserver.videoDrivers = [ "amdgpu" ];
 
+  # --- Wi-Fi: Apple BCM4364 -------------------------------------------------
+  # No distribution's linux-firmware ships the Apple BCM4364 blobs, so
+  # brcmfmac probes, fails to load firmware, and NetworkManager never sees an
+  # interface. These three files are copied from the working openSUSE install
+  # (/lib/firmware/updates/brcm, where they are owned by no package) and are
+  # not redistributable; see firmware/README.md.
+  hardware.firmware = [
+    (pkgs.runCommandLocal "imac-brcm4364-firmware" { } ''
+      install -Dm644 ${../firmware/brcm/brcmfmac4364b2-pcie.bin} \
+        $out/lib/firmware/brcm/brcmfmac4364b2-pcie.bin
+      install -Dm644 ${../firmware/brcm/brcmfmac4364b2-pcie.clm_blob} \
+        $out/lib/firmware/brcm/brcmfmac4364b2-pcie.clm_blob
+      install -Dm644 ${../firmware/brcm/brcmfmac4364b2-pcie.txt} \
+        $out/lib/firmware/brcm/brcmfmac4364b2-pcie.txt
+    '')
+  ];
+
+  # The BCM4364 does not come back from suspend: the interface survives but the
+  # radio is deaf (scans return nothing). A driver reload is enough, and
+  # NetworkManager reconnects on its own. This mirrors config/50-imac-wifi in
+  # the older checkout.
+  powerManagement.resumeCommands = ''
+    modprobe -r brcmfmac_wcc 2>/dev/null || true
+    modprobe -r brcmfmac 2>/dev/null || true
+    sleep 2
+    modprobe brcmfmac
+  '';
+
   # --- known gaps on this path -------------------------------------------
   #
   # Audio: the speakers and the headphone jack come up on the in-tree CS8409
