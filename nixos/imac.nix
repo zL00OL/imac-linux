@@ -17,7 +17,16 @@ let
   ];
 in
 {
-  imports = [ ./configuration.nix ./hardware-imac.nix ];
+  imports = [
+    ./configuration.nix
+    ./hardware-imac.nix
+    ./modules/imac-desktop.nix
+    ./modules/imac-audio.nix
+    ./modules/imac-bluetooth.nix
+    ./modules/imac-network.nix
+    ./modules/imac-power.nix
+    ./modules/imac-services.nix
+  ];
 
   networking.hostName = "imac";
 
@@ -79,8 +88,8 @@ in
 
   # The BCM4364 does not come back from suspend: the interface survives but the
   # radio is deaf (scans return nothing). A driver reload is enough, and
-  # NetworkManager reconnects on its own. This mirrors config/50-imac-wifi in
-  # the older checkout.
+  # NetworkManager reconnects on its own. Sleep is blocked by imac-power.nix
+  # until resume is proven, but the hook stays for the day it is enabled.
   powerManagement.resumeCommands = ''
     modprobe -r brcmfmac_wcc 2>/dev/null || true
     modprobe -r brcmfmac 2>/dev/null || true

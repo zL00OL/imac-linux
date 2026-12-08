@@ -1,0 +1,6 @@
+[Daemon]
+LockGrace=60
+
+[Greeter][Wallpaper][org.kde.image][General]
+Image=/home/ilya/Downloads/wallhaven-rq26lm(1).jpg
+PreviewImage=/home/ilya/Downloads/wallhaven-rq26lm(1).jpg

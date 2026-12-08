@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# The Xwayland Video Bridge creates a tiny "capture" window that is meant to be
+# invisible, but KWin ignores its initial opacity hint and shows it as a black
+# rectangle. Re-apply the opacity property whenever the window (re)appears.
+
+while :; do
+  if command -v xdotool >/dev/null 2>&1; then
+    while read -r id; do
+      [ -n "$id" ] || continue
+      op=$(xprop -id "$id" _NET_WM_WINDOW_OPACITY 2>/dev/null | awk -F'= ' '{print $2}')
+      if [ "$op" != "0" ]; then
+        xprop -id "$id" -f _NET_WM_WINDOW_OPACITY 32c \
+              -set _NET_WM_WINDOW_OPACITY 0 2>/dev/null
+      fi
+    done < <(xdotool search --class xwaylandvideobridge 2>/dev/null)
+  fi
+  sleep 2
+done

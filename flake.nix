@@ -12,12 +12,31 @@
   # When this needs to move, re-port the patches first, then move the pin.
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/6b6193417114a1acf46b557940b45274cd82f929";
 
-  outputs = { self, nixpkgs, ... }:
+  # Home Manager manages only the per-user desktop (KDE/Konsole/Stellarium
+  # seeding); the system profile stays independent of it.
+  #
+  # Pinned to release-26.05 to match the nixpkgs above, and told to follow that
+  # nixpkgs so it does not pull a second, conflicting package set.
+  inputs.home-manager = {
+    url = "github:nix-community/home-manager/8427ce843886296bcba163ed3c6ed4368a676362";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  outputs = { self, nixpkgs, home-manager, ... }:
     let
       system = "x86_64-linux";
       imac = nixpkgs.lib.nixosSystem {
         inherit system;
-        modules = [ ./nixos/imac.nix ];
+        modules = [
+          ./nixos/imac.nix
+          home-manager.nixosModules.home-manager
+          {
+            home-manager.useGlobalPkgs = true;
+            home-manager.useUserPackages = true;
+            home-manager.backupFileExtension = "hm-backup";
+            home-manager.users.ilya = import ./home;
+          }
+        ];
       };
       vm = nixpkgs.lib.nixosSystem {
         inherit system;

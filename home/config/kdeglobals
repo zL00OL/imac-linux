@@ -1,0 +1,171 @@
+[ColorEffects:Disabled]
+ChangeSelectionColor=
+Color=#17171d
+ColorAmount=0.5
+ColorEffect=3
+ContrastAmount=0
+ContrastEffect=0
+Enable=
+IntensityAmount=0
+IntensityEffect=0
+
+[ColorEffects:Inactive]
+ChangeSelectionColor=true
+Color=#000000
+ColorAmount=0.025
+ColorEffect=0
+ContrastAmount=0.1
+ContrastEffect=0
+Enable=true
+IntensityAmount=0
+IntensityEffect=0
+
+[Colors:Button]
+BackgroundAlternate=68,77,143
+BackgroundNormal=#1f1f26
+DecorationFocus=85,97,188
+DecorationHover=85,97,188
+ForegroundActive=85,97,188
+ForegroundInactive=#76747f
+ForegroundLink=193,196,225
+ForegroundNegative=#FF6A9D
+ForegroundNeutral=#FF734A
+ForegroundNormal=#e7e4f0
+ForegroundPositive=#31C193
+ForegroundVisited=#B489F3
+
+[Colors:Complementary]
+BackgroundAlternate=#0e0e12
+BackgroundNormal=#17171d
+DecorationFocus=85,97,188
+DecorationHover=85,97,188
+ForegroundActive=85,97,188
+ForegroundInactive=#76747f
+ForegroundLink=193,196,225
+ForegroundNegative=#FF6A9D
+ForegroundNeutral=#FF734A
+ForegroundNormal=#aca9b5
+ForegroundPositive=#31C193
+ForegroundVisited=#B489F3
+
+[Colors:Header]
+BackgroundAlternate=#17171d
+BackgroundNormal=#17171d
+DecorationFocus=85,97,188
+DecorationHover=85,97,188
+ForegroundActive=85,97,188
+ForegroundInactive=#76747f
+ForegroundLink=193,196,225
+ForegroundNegative=#FF6A9D
+ForegroundNeutral=#FF734A
+ForegroundNormal=#aca9b5
+ForegroundPositive=#31C193
+ForegroundVisited=#B489F3
+
+[Colors:Header][Inactive]
+BackgroundAlternate=#26252e
+BackgroundNormal=#17171d
+DecorationFocus=#c2bfeb
+DecorationHover=#c2bfeb
+ForegroundActive=#6F9FE7
+ForegroundInactive=#76747f
+ForegroundLink=#6F9FE7
+ForegroundNegative=#FF6A9D
+ForegroundNeutral=#FF734A
+ForegroundNormal=#aca9b5
+ForegroundPositive=#31C193
+ForegroundVisited=#B489F3
+
+[Colors:Selection]
+BackgroundAlternate=63,72,137
+BackgroundNormal=63,72,137
+DecorationFocus=85,97,188
+DecorationHover=85,97,188
+ForegroundActive=85,97,188
+ForegroundInactive=255,255,255
+ForegroundLink=59,70,145
+ForegroundNegative=#96034A
+ForegroundNeutral=#A32B02
+ForegroundNormal=255,255,255
+ForegroundPositive=#16B386
+ForegroundVisited=#592F93
+
+[Colors:Tooltip]
+BackgroundAlternate=#26252e
+BackgroundNormal=#17171d
+DecorationFocus=85,97,188
+DecorationHover=85,97,188
+ForegroundActive=85,97,188
+ForegroundInactive=#76747f
+ForegroundLink=193,196,225
+ForegroundNegative=#FF6A9D
+ForegroundNeutral=#FF734A
+ForegroundNormal=#e7e4f0
+ForegroundPositive=#31C193
+ForegroundVisited=#B489F3
+
+[Colors:View]
+BackgroundAlternate=#17171d
+BackgroundNormal=#0e0e12
+DecorationFocus=85,97,188
+DecorationHover=85,97,188
+ForegroundActive=85,97,188
+ForegroundInactive=#76747f
+ForegroundLink=193,196,225
+ForegroundNegative=#FF6A9D
+ForegroundNeutral=#FF734A
+ForegroundNormal=#e7e4f0
+ForegroundPositive=#31C193
+ForegroundVisited=#B489F3
+
+[Colors:Window]
+BackgroundAlternate=#26252e
+BackgroundNormal=#17171d
+DecorationFocus=85,97,188
+DecorationHover=85,97,188
+ForegroundActive=85,97,188
+ForegroundInactive=#76747f
+ForegroundLink=193,196,225
+ForegroundNegative=#FF6A9D
+ForegroundNeutral=#FF734A
+ForegroundNormal=#aca9b5
+ForegroundPositive=#31C193
+ForegroundVisited=#B489F3
+
+[General]
+AccentColor=85,97,188
+ColorScheme=MaterialYouDark
+ColorSchemeHash=65e6174f47975ba7f5979598b0f54a23ebd6f58f
+LastUsedCustomAccentColor=56,160,56
+accentColorFromWallpaper=true
+
+[KDE]
+LookAndFeelPackage=org.kde.breezedark.desktop
+contrast=4
+frameContrast=0.2
+
+[KFileDialog Settings]
+Allow Expansion=false
+Automatically select filename extension=true
+Breadcrumb Navigation=false
+Decoration position=2
+Show Full Path=false
+Show Inline Previews=true
+Show Preview=false
+Show Speedbar=true
+Show hidden files=false
+Sort by=Date
+Sort directories first=true
+Sort hidden files last=false
+Sort reversed=false
+Speedbar Width=140
+View Style=DetailTree
+
+[WM]
+activeBackground=38,37,46
+activeBlend=252,252,252
+activeForeground=231,228,240
+inactiveBackground=56,55,75
+inactiveBlend=161,169,177
+inactiveForeground=192,189,213
+

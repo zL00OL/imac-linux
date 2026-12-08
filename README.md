@@ -25,10 +25,26 @@ Two terms appear everywhere below and are worth defining once:
   for staging. systemd-boot on this machine reads **only the ESP**, so anything
   placed solely on XBOOTLDR is not bootable.
 
-## Before you start: this is one machine, one distro
+## Two routes, one machine
 
-Everything here was verified on **one iMac19,1 running openSUSE Tumbleweed-Slowroll
-on kernel 7.2.x**. Two consequences dominate everything else on this page:
+This repository carries **two working ways** to run Linux on an iMac19,1 /
+A2115 (27-inch, 2019). They share the same hardware work — the six `amdgpu`
+patches, the 7.2.x kernel-series pin, and the 5K boot parameters — and differ
+in how the system is built and maintained.
+
+| | **Route A — openSUSE** | **Route B — NixOS** |
+|---|---|---|
+| Documentation | the rest of this README and `docs/` | [`nixos/README.md`](nixos/README.md) |
+| Status | **reference install** — every hardware claim was measured here | installed on the internal disk, booted on metal: 5K panel, backlight, audio and Wi-Fi verified |
+| Package management | `zypper`, DKMS, `sdbootutil`, `snapper` | a flake; every rebuild is a new generation with rollback |
+| Kernel updates | hooks rebuild the patched module per kernel | `nixos-rebuild switch --flake .#imac` |
+| Choose it if | you want a conventional distro and are comfortable with the local scripts | you want the machine described in one file and cheap rollback |
+
+Route A is the mature path. Route B is newer: it is running daily-driver shape,
+but its remaining gaps (headset capture, suspend, cold boot) are listed honestly
+in `nixos/README.md` rather than hidden here.
+
+Both routes assume the same constraints:
 
 - **The 5K patches are pinned to the 7.1.x–7.2.x amdgpu series.** They refuse to
   apply outside that range on purpose. A 7.3+ kernel needs the patches re-ported
@@ -39,10 +55,9 @@ on kernel 7.2.x**. Two consequences dominate everything else on this page:
 - **Nothing here is upstream.** No part of this is in the kernel, DKMS, or
   systemd-boot. It is all local patches and scripts on one disk.
 
-If you are not on openSUSE, start with [docs/distro-matrix.md](docs/distro-matrix.md)
-and expect to do the porting yourself. A **NixOS path** now exists — a flake
-that reuses the same patches and is tested in a VM, but not yet booted on the
-5K panel. It is honesty-labelled in [nixos/README.md](nixos/README.md).
+Pick Route A for a normal distro with these patches applied by scripts. Pick
+Route B for a declarative system where a bad change is one menu entry away from
+being undone.
 
 ## Reference system
 
@@ -119,7 +134,7 @@ they will not apply and must be re-ported by a human. See
 
 ---
 
-## Quickstart for a clean A2115
+## Route A — Quickstart (openSUSE)
 
 Ordered. Do not skip step 3 — it is the one that cannot be recovered from
 remotely, and it is also the step that silently costs you the second tile if you
@@ -169,6 +184,43 @@ sudo imac-amdgpu-install --check --kver <new-kver>     # must not say "stock"
 
 **The one rule:** never boot a kernel whose `--check` says `stock`. You will get
 a single tile, and it will not tell you why.
+
+## Route B — Quickstart (NixOS)
+
+NixOS installs alongside the existing system rather than replacing it: a 1 GiB
+ESP and a btrfs root in a free region or in an empty partition. macOS and the
+openSUSE install are never touched. Full detail, including the exact layout used
+on this machine, is in [`nixos/README.md`](nixos/README.md).
+
+```bash
+git clone https://github.com/zL00OL/imac-linux.git
+cd imac-linux
+
+# Build the system without installing anything (compiles the patched kernel).
+nix build .#nixosConfigurations.imac.config.system.build.toplevel
+
+# Inspect the plan first. It prints every device operation it would perform.
+sudo nixos/metal-install.sh --dry-run
+
+# Install into the largest unallocated gap, or take over an empty partition:
+sudo nixos/metal-install.sh
+sudo REPLACE_PART=3 nixos/metal-install.sh
+```
+
+The installer keeps openSUSE as the default boot entry. Select NixOS once from
+the boot menu to prove it, then make it default with `efibootmgr` when you are
+satisfied.
+
+After the first boot, copy this repository into the NixOS home and rebuild:
+
+```bash
+git clone https://github.com/zL00OL/imac-linux.git ~/imac-linux
+cd ~/imac-linux
+sudo nixos-rebuild switch --flake .#imac
+```
+
+Never run `nix flake update`: it moves off 7.2.9 and the 5K patches stop
+applying. On NixOS, `nix` works as your normal user (the daemon owns the store).
 
 ## Start here
 
@@ -248,9 +300,12 @@ before changing anything.
 | `docs/brightness.md` | **panel brightness** — solved with `acpi_backlight=video`; also the firmware control path and the dead ends |
 | `docs/igpu-and-quicksync.md` | **the hidden Intel iGPU** and hardware encoding — why it is invisible, how it is exposed, and how that is kept across kernel updates |
 | `kernel/` | `kernel-install` hooks (set_os patch, ESP prune, amdgpu build) **and** the `imac-kernel-post-zypp` zypper commit plugin that replaces them under `sdbootutil` |
-| `wireplumber/` | names the CS8409 codec's nodes "iMac Audio" / "iMac Microphone" instead of a part number |
+| `wireplumber/` | names the CS8409 codec's nodes "iMac Audio" / "iMac Microphone" instead of a part number (installed by the NixOS module, and by hand on openSUSE) |
 | `docs/distro-matrix.md` | what applies on which distro |
 | `docs/troubleshooting.md` | failure modes that cost time |
+| `nixos/modules/` | the openSUSE customisations above, re-expressed as NixOS modules: audio profile + mic gain, Bluetooth, Wi-Fi powersave, sleep blocking, printing/Tailscale/Flatpaks, HiDPI greeter |
+| `home/` | Home Manager: seeds the KDE, Konsole, Krohnkite and Stellarium settings from this machine; re-apply with `imac-reseed-dotfiles --force` |
+| `firmware/brcm/` | the three Apple BCM4364 Wi-Fi blobs that no distribution packages (not redistributable) |
 | `scripts/imac-verify` | **one command that says whether this machine works** — read-only; paste its output when reporting an issue |
 | `scripts/check-5k.sh` | read-only 5K/tiling diagnostic |
 | `scripts/imac-reapply` | re-apply local customisations after an update |
@@ -265,7 +320,7 @@ before changing anything.
 | `scripts/imac-update` | update the distro, rebuild the codec, then re-apply |
 | `scripts/imac-amdgpu-install` | **builds the patched amdgpu** for a kernel — the step a kernel update silently skips; `--check` reports whether the running module is ours |
 | `install.sh` | **the only installer.** user-facing commands to `/usr/local/bin`, root/systemd helpers to `/usr/local/libexec`, hooks to `/etc/kernel/install.d`, the zypper plugin to `/usr/lib/zypp/plugins/commit`. `--dry-run` and `--uninstall` |
-| `flake.nix` + `nixos/` | **experimental NixOS path** — the same six patches as `boot.kernelPatches`, VM-tested, not booted on the real panel. See [nixos/README.md](nixos/README.md) |
+| `flake.nix` + `nixos/` | **Route B** — the same six patches as `boot.kernelPatches`, the hardware tweaks as modules, and Home Manager for the desktop. See [nixos/README.md](nixos/README.md) |
 
 ## Credits
 
@@ -303,10 +358,14 @@ amplifier path — it was the codec enumerating as a 4-channel sink
 is a DKMS module (`snd-hda-macbookpro/0.2`), verified by srcversion against the
 loaded module. See `docs/audio.md`.
 
-This repository covers the **display** and the **audio codec**, and nothing
-else. Printers, Bluetooth, the greeter, GPU compute, sleep and Plymouth were
-worked on at some point and have been removed as out of scope; they remain in
-the git history if you want them back.
+The openSUSE route (A) covers the **display** and the **audio codec**, and
+nothing else: printers, Bluetooth, the greeter, GPU compute, sleep and Plymouth
+were worked on at some point and removed there as out of scope; they remain in
+the git history if you want them back. The NixOS route (B) also ports the
+Bluetooth/AirPods settings, printer queue, Flatpaks, power behaviour and greeter
+scaling, because on that side they are a few declarative lines rather than a
+maintenance burden. See `nixos/README.md` for the exact list and the two items
+that are deliberately not ported.
 
 **Known remaining faults:**
 

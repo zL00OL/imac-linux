@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Hide Xwayland Video Bridge window
+Comment=Keep the Xwayland Video Bridge capture window at zero opacity
+Exec=hide-videobridge-window
+NoDisplay=true
+X-KDE-autostart-after=panel
+OnlyShowIn=KDE;

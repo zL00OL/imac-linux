@@ -1,0 +1,6 @@
+[Daemon]
+ActionDimTimeout=0
+ActionSleepTimeout=0
+
+[Migration]
+MigratedProfilesToPlasma6=powerdevilrc

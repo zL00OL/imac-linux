@@ -25,7 +25,7 @@ mkdir -p "$DEST"
 cp -a "$SRC/flake.nix" "$SRC/nixos" "$DEST/"
 [ -f "$SRC/flake.lock" ] && cp -a "$SRC/flake.lock" "$DEST/"
 if [ "$CONFIG" = imac ]; then
-  cp -a "$SRC/patches" "$DEST/"
+  cp -a "$SRC/patches" "$SRC/firmware" "$SRC/wireplumber" "$SRC/home" "$DEST/"
 fi
 
 case "${1:-switch}" in

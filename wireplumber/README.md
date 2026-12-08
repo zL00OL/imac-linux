@@ -13,6 +13,11 @@ after:   iMac Audio            (output)
          iMac Microphone       (input)
 ```
 
+The rule matches `node.name`, not `node.nick`: output and input can carry the
+same starting nick, and a nick-based match renames both to the same label. The
+syntax is the WirePlumber 0.5+ array form (`matches` / `actions.update-props`);
+the older block form no longer loads.
+
 The output is "iMac Audio" rather than "iMac Speakers" because speakers and
 headphones are two ports on this one device: it is the same entry whether or not
 something is plugged into the jack, so naming it for either port would be wrong
