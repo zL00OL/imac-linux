@@ -18,6 +18,12 @@ p6  XBOOTLDR  3.8 GiB   /boot/efi-xbootldr  correct type BC13C2FF..., staging an
 different things, and confusing them makes the partition invisible to the
 loader. See [p6 was mistyped](#p6-was-mistyped) below.
 
+> **Partition numbers changed on 2026-12-08.** macOS Disk Utility renumbered the
+> table while making room for the NixOS install: the XBOOTLDR is now `p4` and the
+> openSUSE btrfs root is `p5`. The openSUSE entry broke because it still said
+> `root=/dev/nvme0n1p4`; it now uses `root=UUID=1706cca7-…` and is independent of
+> partition numbers. See [the NixOS install](#the-nixos-install-2026-12-08).
+
 ## The ESP holds exactly one kernel pair
 
 ```
@@ -227,3 +233,96 @@ Worth recording, because it cost several reboots to understand:
 
 **Keep exactly one entry.** An entry directory containing "ours plus a fallback"
 does not fall back — it picks the other one.
+## The NixOS install (2026-12-08)
+
+The internal disk now carries three systems' worth of boot material, all
+independent:
+
+```
+p1   200 MiB   EFI System    openSUSE ESP, /boot/efi
+p2   1.1 TiB   Apple APFS    macOS — never touched
+p3   1 GiB     EFI System    NIXOSESP, NixOS systemd-boot
+p4   3.7 GiB   XBOOTLDR      openSUSE XBOOTLDR (was p6 before the renumber)
+p5   466 GiB   btrfs         openSUSE root (was p4)
+p6   2 GiB     swap          shared by openSUSE and NixOS
+p7   237 GiB   btrfs         NixOS root, subvolumes @ / @home / @nix
+```
+
+macOS Disk Utility created `p3` as an empty HFS+ volume labelled `NixOS`.
+`nixos/metal-install.sh` deleted and recreated it (the ESP and root above), so
+no free-space carve-up was needed. APFS and both openSUSE filesystems were not
+resized.
+
+The NixOS ESP holds its own loader and kernel pair, so it cannot fill up the
+openSUSE ESP and cannot disturb its entries:
+
+```
+EFI/systemd/systemd-bootx64.efi
+EFI/BOOT/BOOTX64.EFI
+EFI/nixos/<hash>-linux-7.2.9-bzImage.efi
+EFI/nixos/<hash>-initrd-linux-7.2.9-initrd.efi
+loader/entries/nixos-generation-1.conf
+```
+
+The entry's kernel parameters are the patched ones:
+`amdgpu.tiled_stitch=-1 acpi_backlight=video`. The `initrd` embeds the
+7.2.9 modules set whose `amdgpu.ko` contains the `tiled_stitch` parameter, so
+the panel is driven by the patched module from early boot.
+
+EFI entries after install:
+
+```
+Boot0000* openSUSE Boot Manager (systemd-boot)   p1  \EFI\systemd\shim.efi
+Boot0001* openSUSE Boot Manager                  p1  \EFI\systemd\shim.efi
+Boot0002* Linux Boot Manager                     p3  \EFI\systemd\systemd-bootx64.efi
+Boot0080* Mac OS X                               p2
+BootOrder: 0000,0001,0080,0002
+```
+
+**openSUSE is still first.** Boot NixOS once with:
+
+```bash
+sudo efibootmgr -n 0002 && sudo reboot
+```
+
+If Apple firmware ignores `BootNext` and comes back into openSUSE, hold Option
+at the chime and pick the `NIXOSESP` volume. To make NixOS permanent only after
+it proves itself:
+
+```bash
+sudo efibootmgr -o 0002,0000,0001,0080
+```
+
+### What the bootloader repair changed
+
+The renumbering left the openSUSE entry pointing at `root=/dev/nvme0n1p4`, which
+was by then the XBOOTLDR, not the root. The repaired entry on `p1` uses
+`root=UUID=1706cca7-206b-4c12-b596-f5079d2d024f` instead:
+
+```bash
+grep options /boot/efi/loader/entries/zz-7.2.8-noply-splash.conf
+```
+
+Keep the UUID form. Any future partition-number change then needs no entry edit.
+A `.bak-before-fix` copy of the broken entry is kept next to it.
+
+### Verify the NixOS side before trusting it
+
+From the installed NixOS system (or a read-only mount of `p3`/`p7`):
+
+```bash
+# the running module really is the patched one
+M=$(find /run/current-system/kernel-modules/lib/modules/7.2.9 -name amdgpu.ko.xz)
+xz -dc "$M" > /tmp/amdgpu.ko
+modinfo -p /tmp/amdgpu.ko | grep tiled_stitch
+
+# the entry points at files that exist on the ESP it is read from
+bootctl list
+for r in $(awk '$1=="linux"||$1=="initrd"{print $2}' /boot/loader/entries/*.conf); do
+  [ -f "/boot$r" ] && echo "OK   $r" || echo "MISS $r"
+done
+```
+
+Boot the ESP that owns the entry. Pointing an entry on one ESP at a kernel on
+another is the failure mode described above; NixOS keeps both on `p3`, so it is
+not exposed to it.

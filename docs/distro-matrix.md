@@ -20,7 +20,7 @@ The honest summary. A blank cell means nobody has checked, not that it works.
 | A2115 / Ellesmere | 7.3+ | any | no | — | — | — | patch will not apply |
 | A2115 / 580X | any | any | ? | ? | ? | ? | **UNTESTED** |
 | iMac18,3 | any | any | ? | ? | ? | ? | **UNTESTED** |
-| A2115 / Ellesmere | 7.2.9 (nixpkgs pin) | NixOS | patch stack applies **and builds**; module has `tiled_stitch`; **not booted on metal** | — | — | speakers via in-tree driver; headset capture not packaged | **KERNEL BUILT, VM TESTED** |
+| A2115 / Ellesmere | 7.2.9 (nixpkgs pin) | NixOS | patch stack applies **and builds**; module has `tiled_stitch`; installed on p3, **not booted on metal yet** | — | — | speakers via in-tree driver; headset capture not packaged | **INSTALLED, UNBOOTED** |
 | Any | any | Fedora / Debian / Arch | ? | ? | ? | ? | **UNTESTED** |
 
 Notes on the rows:
@@ -132,9 +132,12 @@ The `nixos/` directory and the root `flake.nix` express the same six patches as
 `acpi_backlight=video` in `boot.kernelParams`. nixpkgs is pinned to the last
 commit that still ships **7.2.9**, because the patch stack targets that series.
 
-Verified: the flake installs and boots a Plasma 6 Wayland VM, and all six
-patches apply to pristine 7.2.9 at `--fuzz=0`. Not verified: the panel,
-backlight, ICC profile, and headset capture. See `nixos/README.md`.
+Verified: the flake installs and boots a Plasma 6 Wayland VM, all six patches
+apply to pristine 7.2.9 at `--fuzz=0`, the patched kernel and the full system
+closure build on the iMac, and on 2026-12-08 the system was installed onto the
+internal disk (`p3` ESP + `p7` btrfs root) with openSUSE still the default EFI
+entry. Not verified: the panel, backlight, ICC profile, and headset capture on
+NixOS itself. See `nixos/README.md` and `docs/boot-layout.md`.
 
 ## Tier 3: distro-specific, do not port
 

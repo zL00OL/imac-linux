@@ -78,6 +78,7 @@
     prismlauncher
     equibop
     stellarium
+    kdePackages.bluedevil   # AirPods: pairing UI in the Plasma applet
   ];
 
   system.stateVersion = "26.05";

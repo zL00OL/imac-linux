@@ -1,34 +1,34 @@
 #!/usr/bin/env bash
-# Install NixOS into unallocated space on the internal disk, without touching
-# the openSUSE partitions, the openSUSE ESP, or macOS.
+# Install NixOS into a region of the internal disk, without touching macOS,
+# the openSUSE root, the openSUSE ESP, or the XBOOTLDR staging partition.
 #
-# Intended flow:
-#   1. In macOS, Disk Utility -> APFS container -> resize, leaving free space.
-#      (Shrinking APFS from Linux is not safe; this script refuses to.)
-#   2. Boot back into openSUSE and run this script with --dry-run.
-#   3. Run it for real. It only ever creates partitions inside the free gap.
-#   4. openSUSE stays the default boot entry. Boot NixOS once with the
-#      efibootmgr -n line the script prints.
+# Two ways to select the region:
 #
-# Usage:
-#   sudo nixos/metal-install.sh --dry-run
-#   sudo nixos/metal-install.sh --yes
+#   1. Free space (the default): uses the largest unallocated gap.
+#        sudo nixos/metal-install.sh --dry-run
+#
+#   2. An existing, empty partition you created for NixOS (it is destroyed):
+#        sudo REPLACE_PART=3 nixos/metal-install.sh --dry-run
+#
+# Either way the script only ever writes partitions inside the selected region
+# and never formats or mounts an existing filesystem.
 #
 # Environment:
 #   DISK=/dev/nvme0n1      target disk
 #   REPO=/home/ilya/imac-linux
+#   REPLACE_PART=          partition number to take over (empty = free space)
 #   ESP_MIB=1024           size of the new NixOS ESP
 #   MIN_ROOT_GIB=60        refuse to install into less than this
 #
-# This script never formats, mounts or deletes an existing partition. The only
-# sgdisk operations it performs are --new inside the free gap and --typecode on
-# the partitions it just created.
+# The install itself reuses everything already in /nix/store, so an install
+# after a prebuild copies instead of compiling.
 
 set -euo pipefail
 
 DISK=${DISK:-/dev/nvme0n1}
 REPO=${REPO:-/home/ilya/imac-linux}
 CONFIG=${CONFIG:-imac}
+REPLACE_PART=${REPLACE_PART:-}
 ESP_MIB=${ESP_MIB:-1024}
 MIN_ROOT_GIB=${MIN_ROOT_GIB:-60}
 MNT=${MNT:-/mnt}
@@ -54,19 +54,11 @@ need partprobe
 need mkfs.vfat
 need mkfs.btrfs
 need btrfs
-need blkid
 need efibootmgr
 [ -b "$DISK" ] || die "not a block device: $DISK"
 
-# --- refuse to touch a disk we are running from in a way that matters -------
-if findmnt -rn -S "${DISK}p1" >/dev/null 2>&1; then
-  say "note: ${DISK}p1 (the openSUSE ESP) is mounted; it will not be modified."
-fi
+partdev() { case "$DISK" in *[0-9]) echo "${DISK}p$1" ;; *) echo "$DISK$1" ;; esac; }
 
-# --- find the largest free gap in the partition table -----------------------
-# sgdisk -p lines look like:
-#   Number  Start (sector)    End (sector)  Size       Code  Name
-#      1              40          409639   200.0 MiB   EF00  EFI System Partition
 mapfile -t rows < <(sgdisk -p "$DISK" | awk '
   /^ *[0-9]+ +[0-9]+ +[0-9]+/ { print $1, $2, $3 }')
 [ "${#rows[@]}" -gt 0 ] || die "could not parse the partition table"
@@ -75,75 +67,109 @@ first_usable=$(sgdisk -p "$DISK" | sed -n 's/^First usable sector is \([0-9]*\).
 last_usable=$(sgdisk -p "$DISK" | sed -n 's/.*last usable sector is \([0-9]*\).*/\1/p')
 [ -n "$first_usable" ] && [ -n "$last_usable" ] || die "could not read usable sector range"
 
-# Build a sorted list of occupied ranges and walk the gaps.
 mapfile -t sorted < <(printf '%s\n' "${rows[@]}" | sort -k2 -n)
-gap_start=""
-gap_end=""
-gap_size=0
-cursor=$first_usable
-for row in "${sorted[@]}"; do
-  read -r _num start end <<<"$row"
-  if [ "$start" -gt "$cursor" ]; then
-    size=$((start - cursor))
+
+# --- choose the region ------------------------------------------------------
+if [ -n "$REPLACE_PART" ]; then
+  row=$(printf '%s\n' "${rows[@]}" | awk -v n="$REPLACE_PART" '$1 == n')
+  [ -n "$row" ] || die "partition $REPLACE_PART does not exist on $DISK"
+  read -r _ region_start region_end <<<"$row"
+  if findmnt -rn -S "$(partdev "$REPLACE_PART")" >/dev/null 2>&1; then
+    die "partition $REPLACE_PART is mounted; unmount it first"
+  fi
+  # Absorb any free space directly after it, up to the next partition.
+  next_start=$(printf '%s\n' "${sorted[@]}" | awk -v s="$region_start" '$2 > s { print $2; exit }')
+  if [ -n "$next_start" ]; then
+    region_end=$((next_start - 1))
+  else
+    region_end=$last_usable
+  fi
+  region_size=$((region_end - region_start + 1))
+  raw=$(sgdisk -p "$DISK" | awk -v n="$REPLACE_PART" '$1 == n')
+  say "replacing partition $REPLACE_PART:"
+  say "  $raw"
+  say "  the contents of $(partdev "$REPLACE_PART") will be destroyed"
+else
+  gap_start=""
+  gap_end=""
+  gap_size=0
+  cursor=$first_usable
+  for row in "${sorted[@]}"; do
+    read -r _num start end <<<"$row"
+    if [ "$start" -gt "$cursor" ]; then
+      size=$((start - cursor))
+      if [ "$size" -gt "$gap_size" ]; then
+        gap_size=$size; gap_start=$cursor; gap_end=$((start - 1))
+      fi
+    fi
+    [ "$end" -ge "$cursor" ] && cursor=$((end + 1))
+  done
+  if [ "$last_usable" -ge "$cursor" ]; then
+    size=$((last_usable - cursor + 1))
     if [ "$size" -gt "$gap_size" ]; then
-      gap_size=$size; gap_start=$cursor; gap_end=$((start - 1))
+      gap_size=$size; gap_start=$cursor; gap_end=$last_usable
     fi
   fi
-  [ "$end" -ge "$cursor" ] && cursor=$((end + 1))
-done
-if [ "$last_usable" -ge "$cursor" ]; then
-  size=$((last_usable - cursor + 1))
-  if [ "$size" -gt "$gap_size" ]; then
-    gap_size=$size; gap_start=$cursor; gap_end=$last_usable
-  fi
+  [ "$gap_size" -gt 0 ] || die "no free space and REPLACE_PART is not set"
+  region_start=$gap_start
+  region_end=$gap_end
+  region_size=$gap_size
 fi
 
-gap_mib=$((gap_size / 2048))
+region_mib=$((region_size / 2048))
 say "disk:            $DISK"
-say "free gap:        sectors $gap_start..$gap_end  (${gap_mib} MiB)"
-[ "$gap_size" -gt 0 ] || die "no free space. Shrink the APFS container in macOS Disk Utility first."
+say "region:          sectors $region_start..$region_end  (${region_mib} MiB)"
 
 esp_sectors=$((ESP_MIB * 2048))
-root_sectors=$((gap_size - esp_sectors))
+root_sectors=$((region_size - esp_sectors))
 root_gib=$((root_sectors / 2097152))
-[ "$root_sectors" -gt 0 ] || die "the free gap is smaller than the ESP (${ESP_MIB} MiB)"
+[ "$root_sectors" -gt 0 ] || die "the region is smaller than the ESP (${ESP_MIB} MiB)"
 [ "$root_gib" -ge "$MIN_ROOT_GIB" ] || \
-  die "free space gives only ${root_gib} GiB of root; need at least ${MIN_ROOT_GIB} GiB"
+  die "region gives only ${root_gib} GiB of root; need at least ${MIN_ROOT_GIB} GiB"
 
-# New partition numbers: sgdisk assigns the lowest free number.
-esp_new=$(sgdisk -p "$DISK" | awk '
-  /^ *[0-9]+ +[0-9]+ +[0-9]+/ {used[$1]=1}
-  END { for (i = 1; i <= 128; i++) if (!used[i]) { print i; exit } }')
-root_new=$((esp_new + 1))
-while sgdisk -p "$DISK" | awk -v n="$root_new" '$1 == n {found=1} END {exit !found}'; do
-  root_new=$((root_new + 1))
-done
+# Partition numbers, computed against the table as it will be after the
+# optional delete. sgdisk assigns the lowest free number.
+used_numbers=$(printf '%s\n' "${rows[@]}" | awk -v r="$REPLACE_PART" '$1 != r {print $1}' | sort -n)
+lowest_free_except() {
+  local skip=$1 n=1
+  while :; do
+    case " $(echo $used_numbers) " in *" $n "*) n=$((n + 1)); continue ;; esac
+    [ "$n" = "$skip" ] || { echo "$n"; return; }
+    n=$((n + 1))
+  done
+}
+esp_new=$(lowest_free_except "")
+root_new=$(lowest_free_except "$esp_new")
 
 # 1 MiB alignment; APFS shrink leaves an arbitrary end sector.
 align() { echo $(( (($1) + 2047) / 2048 * 2048 )); }
-esp_start=$(align "$gap_start")
+esp_start=$(align "$region_start")
 esp_end=$((esp_start + esp_sectors - 1))
 root_start=$(align "$((esp_end + 1))")
-root_end=$gap_end
+root_end=$region_end
 [ "$esp_end" -lt "$root_start" ] && [ "$root_start" -le "$root_end" ] || \
-  die "free gap too small after alignment"
+  die "region too small after alignment"
 
 say ""
 say "plan:"
-say "  ${DISK}p${esp_new}  ${ESP_MIB} MiB   FAT32, ESP          sectors $esp_start..$esp_end"
-say "  ${DISK}p${root_new}  ${root_gib} GiB   btrfs (NixOS root)  sectors $root_start..$root_end"
-say "  untouched: every existing partition, including the openSUSE ESP and macOS"
+if [ -n "$REPLACE_PART" ]; then
+  say "  delete partition ${REPLACE_PART}"
+fi
+say "  $(partdev "$esp_new")  ${ESP_MIB} MiB   FAT32 ESP          sectors $esp_start..$esp_end"
+say "  $(partdev "$root_new")  ${root_gib} GiB   btrfs root         sectors $root_start..$root_end"
+say "  untouched: macOS, the openSUSE root and ESP, and the XBOOTLDR partition"
 say ""
 
 if [ "$DRY" = 1 ]; then
   say "dry run: nothing was changed."
   exit 0
 fi
-if [ "$YES" != 1 ]; then
-  die "refusing to partition without --yes (run --dry-run first)"
-fi
+[ "$YES" = 1 ] || die "refusing to partition without --yes (run --dry-run first)"
 
 # --- partition --------------------------------------------------------------
+if [ -n "$REPLACE_PART" ]; then
+  sgdisk --delete="$REPLACE_PART" "$DISK"
+fi
 sgdisk --new="${esp_new}:${esp_start}:${esp_end}" \
        --typecode="${esp_new}:EF00" \
        --change-name="${esp_new}:NIXOS ESP" "$DISK"
@@ -153,10 +179,8 @@ sgdisk --new="${root_new}:${root_start}:${root_end}" \
 partprobe "$DISK"
 udevadm settle
 
-case "$DISK" in
-  *[0-9]) ESP_DEV="${DISK}p${esp_new}"; ROOT_DEV="${DISK}p${root_new}" ;;
-  *)      ESP_DEV="${DISK}${esp_new}";  ROOT_DEV="${DISK}${root_new}" ;;
-esac
+ESP_DEV=$(partdev "$esp_new")
+ROOT_DEV=$(partdev "$root_new")
 [ -b "$ESP_DEV" ]  || die "missing $ESP_DEV after partitioning"
 [ -b "$ROOT_DEV" ] || die "missing $ROOT_DEV after partitioning"
 
@@ -191,8 +215,8 @@ boot_order_before=$(efibootmgr | sed -n 's/^BootOrder: //p')
 
 nixos-install --root "$MNT" --flake "$REPO#$CONFIG" --no-root-passwd
 
-# Give the new user the same password this machine already uses. The hash is
-# copied from the running system; no secret is written to the repository.
+# Reuse the password this machine already uses. The hash is copied from the
+# running system; no secret is written to the repository.
 hash=$(getent shadow ilya | cut -d: -f2)
 if [ -n "$hash" ] && [ "${hash:0:1}" != "!" ]; then
   python3 - "$MNT/etc/shadow" "$hash" <<'PY'
@@ -215,7 +239,6 @@ else
 fi
 
 # --- keep openSUSE as the default boot entry -------------------------------
-boot_order_after=$(efibootmgr | sed -n 's/^BootOrder: //p')
 new_entry=$(efibootmgr | sed -n 's/^Boot\([0-9A-F]\{4\}\)\* Linux Boot Manager.*/\1/p' | head -n 1)
 if [ -n "$new_entry" ]; then
   ordered="$boot_order_before"
@@ -231,6 +254,7 @@ say ""
 if [ -n "$new_entry" ]; then
   say "openSUSE is still the default. To boot NixOS once:"
   say "  sudo efibootmgr -n $new_entry && sudo reboot"
+  say "  (if Apple firmware ignores BootNext: hold Option, pick NIXOSESP)"
   say ""
   say "After NixOS proves itself, make it permanent with:"
   say "  sudo efibootmgr -o $new_entry,$boot_order_before"

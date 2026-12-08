@@ -125,30 +125,59 @@ NixOS kernel pair, and the openSUSE entry on it must survive. See
 
 1. **External SSD**: its own ESP, its own systemd-boot. Nothing on the internal
    disk is touched.
-2. **Free space on the internal disk**, e.g. after shrinking the APFS container
-   in macOS Disk Utility. `nixos/metal-install.sh` handles this case: it creates
-   an ESP and a btrfs root in the *largest unallocated gap only*, generates the
-   hardware config, installs, and keeps openSUSE as the default boot entry.
+2. **A region on the internal disk.** `nixos/metal-install.sh` has two modes:
 
-The script refuses to run without free space, refuses to format an existing
-partition, and copies no secret into the repository (it reuses the running
-account's password hash). Check it first:
+   - *default*: the **largest unallocated gap**, e.g. after shrinking the APFS
+     container in macOS Disk Utility;
+   - `REPLACE_PART=N`: take over an existing, empty partition — its contents
+     are destroyed, and the script refuses if it is mounted.
+
+   The region must supply at least `MIN_ROOT_GIB` (default 60) after a 1 GiB
+   ESP. The script generates the hardware config, installs, and keeps openSUSE
+   as the default boot entry.
+
+It refuses to touch anything outside the selected region, refuses to format an
+existing *filesystem it did not create* in free-space mode, and copies no secret
+into the repository (it reuses the running account's password hash). Check it
+first:
 
 ```bash
-sudo nixos/metal-install.sh --dry-run   # prints the exact plan, changes nothing
-sudo nixos/metal-install.sh --yes       # partition the free gap, install
+sudo nixos/metal-install.sh --dry-run                  # free-space plan
+sudo REPLACE_PART=3 nixos/metal-install.sh --dry-run   # take over p3
 ```
 
 The layout it creates:
 
 ```
-new pN   1 GiB   FAT32 ESP    (NixOS systemd-boot)
-new pM   rest    btrfs        subvolumes @, @home, @nix
+pN   1 GiB   FAT32 ESP    (NixOS systemd-boot)
+pM   rest    btrfs        subvolumes @, @home, @nix
 ```
 
 Nothing else on the disk is touched — not the openSUSE ESP, not macOS. The
 script prints the `efibootmgr -n <entry>` command to boot NixOS once, while
-openSUSE stays the default until NixOS has proved itself. Apple firmware does
+openSUSE stays the default until NixOS has proved itself.
+
+### This machine, 2026-12-08
+
+An empty HFS+ partition (`p3`, 238 GiB) had been created for this purpose, so
+the install used `REPLACE_PART=3`:
+
+```
+p3   1 GiB   FAT32 ESP      NIXOSESP   /boot
+p7   237 GiB btrfs          nixos      @ / @home / @nix
+```
+
+openSUSE keeps `p1` (ESP), `p4` (XBOOTLDR) and `p5` (root); macOS keeps `p2`.
+The new EFI entry is `Linux Boot Manager` (`systemd-bootx64.efi` on `p3`),
+appended **after** the openSUSE entries in `BootOrder`.
+
+Two things to know before managing the install from inside NixOS:
+
+- `/home/ilya` on NixOS is a fresh btrfs subvolume, not the openSUSE home. The
+  repository is not there; copy or clone it to rebuild the system.
+- `nixos-install` also wrote a **default-template** `/etc/nixos/configuration.nix`
+  next to the generated hardware config. It is not used by the flake install;
+  always rebuild with `--flake <repo>#imac`. Apple firmware does
 not always honour `BootNext`; if that command comes back into openSUSE, hold
 Option at boot and pick the second "EFI Boot" (the `NIXOSESP` volume). After
 that:
