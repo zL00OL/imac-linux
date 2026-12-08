@@ -53,6 +53,12 @@ On 2026-12-08, in the development VM:
         -name amdgpu.ko.xz)
   xz -dc "$M" > /tmp/amdgpu.ko && readelf -p .modinfo /tmp/amdgpu.ko | grep tiled_stitch
   ```
+- **The whole system closure builds**, not just the kernel:
+  `nix build .#nixosConfigurations.imac.config.system.build.toplevel` completed
+  on the iMac. Its `kernel-params` contains
+  `amdgpu.tiled_stitch=-1 acpi_backlight=video`, and its initramfs contains
+  `amdgpu.ko.xz` — the same patched module (`tiled_stitch` present), so the
+  panel is handled by the right driver before `/` is mounted.
 
 ## What has NOT been verified
 
