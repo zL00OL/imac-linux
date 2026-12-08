@@ -29,6 +29,11 @@
       # Build just the patched kernel, without installing anything:
       #   nix build .#imac-kernel
       # This is the fastest way to prove the patch stack still applies.
-      packages.${system}.imac-kernel = imac.config.boot.kernelPackages.kernel;
+      packages.${system} = {
+        imac-kernel = imac.config.boot.kernelPackages.kernel;
+
+        # nixos-install / nixos-generate-config from the same pinned nixpkgs.
+        install-tools = imac.pkgs.nixos-install-tools;
+      };
     };
 }

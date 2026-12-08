@@ -104,20 +104,38 @@ sudo /repo/nixos/apply.sh switch
 
 The reference iMac's ESP has only ~100 MiB free, which is not enough for a
 NixOS kernel pair, and the openSUSE entry on it must survive. See
-`docs/boot-layout.md`. The two sane routes are:
+`docs/boot-layout.md`. Two routes work:
 
-1. **External SSD** (recommended): its own ESP, its own systemd-boot. Nothing on
-   the internal disk is touched; the firmware boot menu chooses between them.
-2. **Internal repartition**: shrink APFS or the btrfs partition and carve a new
-   ESP. This is destructive and needs backups first.
+1. **External SSD**: its own ESP, its own systemd-boot. Nothing on the internal
+   disk is touched.
+2. **Free space on the internal disk**, e.g. after shrinking the APFS container
+   in macOS Disk Utility. `nixos/metal-install.sh` handles this case: it creates
+   an ESP and a btrfs root in the *largest unallocated gap only*, generates the
+   hardware config, installs, and keeps openSUSE as the default boot entry.
 
-Then, on the target:
+The script refuses to run without free space, refuses to format an existing
+partition, and copies no secret into the repository (it reuses the running
+account's password hash). Check it first:
 
 ```bash
-nixos-generate-config --root /mnt
-cp /mnt/etc/nixos/hardware-configuration.nix nixos/hardware-imac.nix
-nixos-install --flake .#imac
+sudo nixos/metal-install.sh --dry-run   # prints the exact plan, changes nothing
+sudo nixos/metal-install.sh --yes       # partition the free gap, install
 ```
 
-Do not point `nixos-install` at the existing ESP. That is the one mistake that
-removes the openSUSE fallback.
+The layout it creates:
+
+```
+new pN   1 GiB   FAT32 ESP    (NixOS systemd-boot)
+new pM   rest    btrfs        subvolumes @, @home, @nix
+```
+
+Nothing else on the disk is touched — not the openSUSE ESP, not macOS. The
+script prints the `efibootmgr -n <entry>` command to boot NixOS once, while
+openSUSE stays the default until NixOS has proved itself. After that:
+
+```bash
+sudo efibootmgr -o <nixos>,<previous-order>
+```
+
+Do not point `nixos-install` at the existing openSUSE ESP. That is the one
+mistake that removes the fallback.
