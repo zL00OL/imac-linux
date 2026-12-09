@@ -93,6 +93,25 @@ let
     '';
   };
 
+  # WirePlumber restores the saved profile before the rules are applied. If a
+  # session ever stored "Analog Surround 4.0", that value wins over
+  # nixos/modules/imac-audio.nix and the woofer path comes back after a
+  # reboot. Force the working 2-channel duplex profile once the card exists.
+  # This is the same guard as the openSUSE imac-audio-profile.service.
+  audioProfile = pkgs.writeShellApplication {
+    name = "imac-audio-profile";
+    runtimeInputs = [ pkgs.pulseaudio pkgs.coreutils ];
+    text = ''
+      for _ in $(seq 1 30); do
+        pactl set-card-profile alsa_card.pci-0000_00_1f.3 \
+              output:analog-stereo+input:analog-stereo && exit 0
+        sleep 1
+      done
+      echo "imac-audio-profile: built-in card did not appear" >&2
+      exit 1
+    '';
+  };
+
   # Sessions move between the two systems as files, never through a shared
   # database: SQLite with WAL over CIFS corrupts, and the two systems run
   # different OpenCode patch versions. Export on the side that has the session,
@@ -125,6 +144,7 @@ in
   home.stateVersion = "26.05";
 
   home.packages = [
+    audioProfile
     hideVideoBridge
     importChat
     reseed
@@ -135,6 +155,23 @@ in
   # Seeded, not linked; see the header.
   home.activation.imacSeedDotfiles =
     lib.hm.dag.entryAfter [ "writeBoundary" ] (seedDirs + seedFiles);
+
+  # The rule in nixos/modules/imac-audio.nix asks for stereo, but WirePlumber
+  # checks the saved profile first. This makes the active profile match even
+  # if that saved value is stale.
+  systemd.user.services.imac-audio-profile = {
+    Unit = {
+      Description = "Set iMac built-in audio to analog stereo duplex";
+      After = [ "wireplumber.service" "pipewire.service" ];
+      Wants = [ "wireplumber.service" "pipewire.service" ];
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = "${audioProfile}/bin/imac-audio-profile";
+      RemainAfterExit = true;
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
 
   # `hide-videobridge-window` is in home.packages; the autostart entry calls it
   # by name. No application rewrites a .desktop file, but it is seeded with the

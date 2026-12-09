@@ -642,6 +642,22 @@ The permanent config is
 ranking only decides a *fresh* state — it cannot override a saved 4.0 — so the
 metadata fix still matters.
 
+If 4.0 returns after **every** login, an old unit may be writing it back. A
+pre-2026 install shipped `/usr/lib/systemd/user/imac-audio.service`, which ran
+`pactl set-card-profile … analog-surround-40` at login; the current
+`install.sh` no longer installs it, but the enabled symlink can survive an
+upgrade. Check and remove it:
+
+```bash
+systemctl --user list-unit-files | grep imac
+systemctl --user disable --now imac-audio.service
+systemctl --user mask imac-audio.service   # in case it is re-enabled
+```
+
+The NixOS route has the same guard as a Home Manager user service
+(`imac-audio-profile`), so a stale saved profile cannot bring 4.0 back there
+either.
+
 `device.profile` in that file is honoured — it is visible on the device before
 any profile is applied — but it loses to the saved profile above. It is not, on
 its own, a fix. `imac-audio --check` reports the live profile; `imac-audio
