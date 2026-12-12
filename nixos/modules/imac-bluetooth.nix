@@ -1,10 +1,9 @@
 # Bluetooth: the BCM4364 combo attaches its Bluetooth half over UART, not USB.
 #
 # On openSUSE this needed four separate settings; they are all here. The one
-# that is visibly different is the late load of hci_uart: openSUSE blacklists
-# the module and loads it from a unit ordered after Plymouth so the hci_uart_bcm
-# ACPI GPIO warnings do not flash on the console. NixOS does not run Plymouth,
-# so the module is simply loaded at boot instead.
+# that is visibly different is hci_uart: openSUSE blacklists it and loads it
+# from a unit ordered after the display manager so ACPI GPIO warnings do not
+# flash on the console. NixOS loads it at boot instead.
 { pkgs, ... }:
 
 {

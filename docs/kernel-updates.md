@@ -224,7 +224,7 @@ kernel plus a patched initramfs is roughly the same again, so **it does not fit*
 the ESP is pruned to one pair and the rollback pair lives on the XBOOTLDR. Check
 with `du -sh /boot/efi/opensuse-slowroll/*` before assuming there is room.
 
-Deleting the Plymouth backup under `/var/cache/imac-boot-backup/` does **not**
+Deleting files under `/var/cache/imac-boot-backup/` does **not**
 help here — that is on the root filesystem, not the ESP. It frees root space,
 which is what the kernel build needs, not ESP space.
 

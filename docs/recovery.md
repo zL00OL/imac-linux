@@ -504,29 +504,6 @@ This also means DKMS installs and `depmod` cannot add modules for the kernel
 you are running from such a snapshot. The modules must already be in its tree,
 or the initramfs must carry them.
 
-## Plymouth cannot display here
-
-Not a misconfiguration, and not worth further attempts without reading
-[`docs/tiled-5k.md`](tiled-5k.md#amdgpu-takes-about-8-seconds-to-initialise).
-
-```
-[2.2s]  efidrm (EFI framebuffer)
-[2.8s]  Plymouth starts
-[8.1s]  amdgpu initialised — the real panel finally exists
-[~11s] Plymouth starts again (system phase)
-[14.5s] Plymouth terminates when the display manager starts
-```
-
-Plymouth runs for about 3.8 s with a usable display, and the panel needs ~5.2 s
-of Polaris firmware loading before that exists. It works on a stock
-initramfs, because there Plymouth falls back to the EFI framebuffer — but that
-combination does not tile, so it is not a useful trade.
-
-`rd.driver.blacklist=efi-framebuffer` is not honoured for DRM drivers;
-`modprobe.blacklist=` is **not a kernel parameter** (the kernel takes
-`module_blacklist=`). Neither changes the outcome. If Plymouth is enabled and
-you want the boot seconds back, remove `rd.plymouth=1` from the entry.
-
 ## A rebuilt entry can silently drop the brightness parameter
 
 Brightness depends on `acpi_backlight=video` on the kernel command line. It is

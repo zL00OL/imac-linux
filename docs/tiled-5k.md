@@ -142,17 +142,7 @@ authoritative, because the patch changes the type the kernel prints.
 
 ### `amdgpu` takes about 8 seconds to initialise
 
-Loading Polaris firmware dominates, and it has a direct consequence:
-
-```
-[2.2s]  efidrm (EFI framebuffer)
-[2.8s]  Plymouth starts
-[8.1s]  amdgpu initialised, stitched EDID exposed
-```
-
-Any boot splash has under a second of usable display. Plymouth cannot be made
-to show on this machine for this reason alone — see
-[`docs/recovery.md`](recovery.md#plymouth-cannot-display-here).
+Loading Polaris firmware dominates the initrd build time.
 
 ### Building the 7.2.7 module (not needed for stitching, still needed for the other four patches)
 
