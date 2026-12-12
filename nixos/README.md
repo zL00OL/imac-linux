@@ -74,11 +74,16 @@ On 2026-12-08, in the development VM:
 - The account password is restored into `/etc/shadow` after
   `nixos-install --no-root-passwd`; the installer otherwise locks it.
 
+### On the real machine, 2026-12-12
+
+- **Suspend/resume works with `s2idle`.** `systemctl suspend` logged
+  `PM: suspend entry (s2idle)` and returned on a keypress; `deep` S3
+  hard-hangs. `mem_sleep_default=s2idle` is a kernel parameter and
+  `imac-sleep-state` re-asserts it every boot. Evidence and caveats:
+  [`docs/sleep.md`](../docs/sleep.md).
+
 ## What has NOT been verified on metal
 
-- **Suspend/resume.** The openSUSE install hard-hangs on resume, so the NixOS
-  configuration blocks sleep (`nixos/modules/imac-power.nix`) rather than
-  risking a power cycle. The resume Wi-Fi hook is ready for when this changes.
 - **AirPods** pairing and playback, and **KDE Connect**.
 - **Headset (EarPods) capture** — the out-of-tree codec is still not packaged.
 - The **P3 / Apple ICC profile**.
@@ -152,8 +157,9 @@ reference machine are now modules, so a rebuild reproduces them:
 | Bluetooth | `hci_uart` (UART transport on this combo chip) | `imac-bluetooth.nix` — `boot.kernelModules` |
 | Bluetooth | AirPods forced to SBC (AAC stalls) | `imac-bluetooth.nix` — WirePlumber bluez rule |
 | Network | Wi-Fi powersave off | `imac-network.nix` — NetworkManager option |
-| Power | never-sleep logind settings | `imac-power.nix` — `services.logind.settings` |
-| Power | `imac-keep-awake` sleep inhibitor | `imac-power.nix` — identical service |
+| Power | `mem_sleep_default=s2idle` (deep S3 hangs) | `imac.nix` — kernel parameter |
+| Power | sleep enabled; power key ignored | `imac-power.nix` — `services.logind.settings` |
+| Power | s2idle re-asserted every boot | `imac-power.nix` — `imac-sleep-state` oneshot |
 | Power | `vm.swappiness=100` for zram | `imac-power.nix` — sysctl |
 | Printing | CUPS queue `HP_M141w` (`ipp://NPIC6E989.local/ipp/print`) | `imac-services.nix` — driverless "everywhere" queue |
 | Printing | Avahi/mDNS for the `.local` name | `imac-services.nix` — `services.avahi.nssmdns4` |

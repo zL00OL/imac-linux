@@ -570,6 +570,10 @@ ExecStart=/usr/bin/systemd-inhibit --what=idle:sleep \
   --who=imac-keep-awake --why="..." sleep infinity
 ```
 
+On this machine the inhibitor was originally added because `deep` S3 hard-hangs
+on resume. That is solvable: `s2idle` resumes cleanly — see
+[sleep.md](sleep.md) — so prefer `s2idle` to a permanent idle inhibitor.
+
 Check for the culprit before anything else when a reboot appears to do nothing:
 
 ```bash
@@ -587,6 +591,7 @@ running, because the unit's failure is easy to miss in the output. Check
 ## Related
 
 - `docs/kernel-updates.md` — building a patched initramfs for a new kernel
+- `docs/sleep.md` — `s2idle` resumes; `deep` S3 hard-hangs
 - `docs/tiled-5k.md` — tiling diagnostics and the three failure modes
 - `docs/troubleshooting.md` — display problems that are not emergencies
 - `docs/brightness.md` — panel brightness, and the `acpi_backlight=video` fix

@@ -56,9 +56,12 @@ in
 
   # tiled_stitch=-1 is what turns the two tiles into one 5120x2880 output.
   # acpi_backlight=video is what makes panel brightness respond.
+  # mem_sleep_default=s2idle: deep S3 hard-hangs on resume here; s2idle
+  # (suspend-to-idle) resumes cleanly. See docs/sleep.md.
   boot.kernelParams = [
     "amdgpu.tiled_stitch=-1"
     "acpi_backlight=video"
+    "mem_sleep_default=s2idle"
     "mitigations=auto"
   ];
 
@@ -108,8 +111,8 @@ in
 
   # The BCM4364 does not come back from suspend: the interface survives but the
   # radio is deaf (scans return nothing). A driver reload is enough, and
-  # NetworkManager reconnects on its own. Sleep is blocked by imac-power.nix
-  # until resume is proven, but the hook stays for the day it is enabled.
+  # NetworkManager reconnects on its own. s2idle resume is enabled; deep S3
+  # still hard-hangs, so mem_sleep_default=s2idle keeps the hook relevant.
   powerManagement.resumeCommands = ''
     modprobe -r brcmfmac_wcc 2>/dev/null || true
     modprobe -r brcmfmac 2>/dev/null || true

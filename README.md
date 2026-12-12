@@ -45,8 +45,9 @@ in how the system is built and maintained.
 | Choose it if | you want a conventional distro and are comfortable with the local scripts | you want the machine described in one file and cheap rollback |
 
 Route A is the mature path. Route B is newer: it is running daily-driver shape,
-but its remaining gaps (headset capture, suspend, cold boot) are listed honestly
-in `nixos/README.md` rather than hidden here.
+but its remaining gaps (headset capture, cold boot) are listed honestly in
+`nixos/README.md` rather than hidden here. **Suspend works under NixOS on this
+hardware with `s2idle`**; `deep` S3 hard-hangs, see [`docs/sleep.md`](docs/sleep.md).
 
 On the reference machine both are installed, and **openSUSE is still the default
 boot entry** — NixOS is one menu entry away, used as a lab with a promotion path.
@@ -302,6 +303,7 @@ before changing anything.
 | `docs/tiled-5k.md` | **the seam**: diagnosis and fixes — read this |
 | `docs/boot-layout.md` | **read before `zypper up`** — why the ESP is too small for a kernel update, and the update order that works |
 | `docs/kernel-updates.md` | the two modules a kernel bump silently drops |
+| `docs/sleep.md` | **suspend/resume**: deep S3 hard-hangs; s2idle resumes cleanly, and how to pin it |
 | `patches/amdgpu-5k/` | the six vendored 5K patches, pinned + SHA-256 + apply order (**not MIT** — see `THIRD_PARTY_NOTICES.md`) |
 | `LICENSE` | MIT — covers **this repository's own scripts and documentation only** |
 | `THIRD_PARTY_NOTICES.md` | upstream credits, and the terms the vendored patches keep |

@@ -1,9 +1,10 @@
 # Distribution matrix
 
-> **Status: REFERENCE + UNTESTED for other distros.**
-> Everything here was verified on openSUSE Slowroll only. Every other
-> distribution named in this file is **UNTESTED** — the rows describe what
-> *should* work and the commands to set the parameter, not observed results.
+> **Status: REFERENCE on openSUSE Slowroll; NixOS 26.05 verified on the same
+> machine.** Everything here was verified on openSUSE Slowroll, plus one NixOS
+> 26.05 install (separate config). Every other distribution named in this file
+> is **UNTESTED** — the rows describe what *should* work and the commands to set
+> the parameter, not observed results.
 
 What applies where. The reference system is openSUSE **Slowroll**, but
 most of this is portable.
@@ -20,7 +21,7 @@ The honest summary. A blank cell means nobody has checked, not that it works.
 | A2115 / Ellesmere | 7.3+ | any | no | — | — | — | patch will not apply |
 | A2115 / 580X | any | any | ? | ? | ? | ? | **UNTESTED** |
 | iMac18,3 | any | any | ? | ? | ? | ? | **UNTESTED** |
-| A2115 / Ellesmere | 7.2.9 (nixpkgs pin) | NixOS 26.05 | **yes** — booted on metal, one 5120x2880 desktop | **yes** | **UNTESTED** | speakers verified on metal; headset capture not packaged | **VERIFIED (secondary system)** |
+| A2115 / Ellesmere | 7.2.9 (nixpkgs pin) | NixOS 26.05 | **yes** — booted on metal, one 5120x2880 desktop | **yes** | **UNTESTED** | speakers verified on metal; headset capture not packaged | **VERIFIED (secondary system)** — display, audio and `s2idle` |
 | Any | any | Fedora / Debian / Arch | ? | ? | ? | ? | **UNTESTED** |
 
 Notes on the rows:
@@ -32,8 +33,13 @@ Notes on the rows:
   the first one tried?" is **still open**.
 - **7.3+ is a hard stop, not a risk.** The six patches target the 7.1.x–7.2.x
   amdgpu series. They will not apply without re-porting.
-- **Every other distro row is UNTESTED.** This file gives the commands to set
-  `tiled_stitch` on each, which is not the same as having run them.
+- **Every other distro row is UNTESTED except NixOS 26.05.** This file gives the
+  commands to set `tiled_stitch` on each, which is not the same as having run
+  them. The NixOS result comes from a separate config on the same machine, not
+  from this repo's scripts.
+- **Suspend on NixOS:** `s2idle` resumes, `deep` S3 hard-hangs — see
+  [`sleep.md`](sleep.md). The openSUSE reference has not been re-tested; expect
+  the same platform behaviour.
 
 ## Why Slowroll and not Tumbleweed
 

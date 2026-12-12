@@ -291,7 +291,9 @@ Stated plainly so these are never mistaken for working features:
 | Backlight control | **VERIFIED** |
 | GPU OpenCL (Resolve) | **VERIFIED** |
 | AirPrint | **VERIFIED** |
-| Any kernel other than 7.2.7 | **UNTESTED** for the display path |
+| Any kernel other than 7.2.7 | **UNTESTED here** — 7.2.9 is verified under NixOS 26.05 on the same machine; see `docs/distro-matrix.md` |
+| Kernel 7.2.9 + six-patch stack under NixOS 26.05 | **VERIFIED** — 5K, audio and `s2idle` on this same machine |
+| Suspend/resume | **`s2idle` VERIFIED, `deep` S3 HARD-HANGS** — see `docs/sleep.md` |
 | The patch stack reduced to the four still-needed patches | **UNTESTED** — source inspection only |
 | A stock 7.2.7 `amdgpu.ko` (no vendored patches) | **UNTESTED** — would likely work now, not proven |
 | Any distro other than Slowroll | **UNTESTED** — see `docs/distro-matrix.md` |
@@ -302,6 +304,7 @@ Stated plainly so these are never mistaken for working features:
 - `README.md` — the reference table in brief
 - `docs/tiled-5k.md` — tiling diagnostics
 - `docs/kernel-updates.md` — building the patched initramfs for a new kernel
+- `docs/sleep.md` — `s2idle` resumes; `deep` S3 hard-hangs
 - `docs/recovery.md` — **read before changing anything**
 - `docs/distro-matrix.md` — what applies on which distro
 - `patches/amdgpu-5k/README.md` — patch provenance, hashes, apply order

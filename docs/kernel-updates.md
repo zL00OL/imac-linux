@@ -1,9 +1,12 @@
 # Kernel updates on the iMac19,1
 
-> **Status: VERIFIED for 7.2.2 and 7.2.8. 7.2.7 display build INCOMPLETE.**
+> **Status: VERIFIED for 7.2.2 and 7.2.8 on openSUSE; 7.2.9 verified under
+> NixOS 26.05 on the same machine.**
 > The audio DKMS module and the set_os patch are confirmed for 7.2.2, 7.2.7 and
-> 7.2.8; 7.2.8 also has the patched `amdgpu` in its initrd. Whether this
-> generalises past 7.2.x is **UNTESTED** — 7.3.x is explicitly out of range.
+> 7.2.8; 7.2.8 also has the patched `amdgpu` in its initrd. All six patches
+> apply at `--fuzz=0` to a pristine 7.2.9 tree and the built module carries
+> `tiled_stitch`; the 5K panel, audio and `s2idle` resume are verified with that
+> build under NixOS. 7.3.x is explicitly out of range.
 
 Updating the kernel is the one routine job on this machine that can cost you
 functionality you already had. Two subsystems have to be rebuilt for every new
