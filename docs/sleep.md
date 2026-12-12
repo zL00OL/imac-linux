@@ -75,6 +75,41 @@ selects which `mem` state is used. On a stock boot the default is `deep`
 (`s2idle [deep]` means s2idle is available but deep is selected), which is why
 a plain `systemctl suspend` hangs unless the default is changed.
 
+## openSUSE (reference install)
+
+The reference install had sleep blocked in four places. They must all be undone
+together: changing only logind still leaves `sleep.target` refusing manual
+starts and an inhibitor held.
+
+1. **logind** — `/etc/systemd/logind.conf.d/00-imac-never-sleep.conf`:
+   `HandleSuspendKey=suspend`, `HandlePowerKey=ignore`, `IdleAction=ignore`,
+   `IdleActionSec=0` (note: `IdleActionUSec` is not a logind key and is
+   silently ignored).
+2. **`sleep.target`** — `/etc/systemd/system/sleep.target.d/` must not set
+   `RefuseManualStart=yes`.
+3. **inhibitors** — disable `imac-keep-awake.service` and `keepawake.service`,
+   or repurpose one into a boot oneshot that writes `s2idle`.
+4. **kernel command line** — add `mem_sleep_default=s2idle` to
+   `/etc/kernel/cmdline` **and** to the live systemd-boot entry's `options`
+   line. The entry is what the firmware loads; the cmdline file only feeds
+   future entry regeneration.
+
+SELinux note: this install runs `SELINUX=enforcing` (`/etc/selinux/config`).
+When editing from another OS, rewrite the existing files **in place** (same
+inode) so their `security.selinux` labels survive, or `restorecon` anything you
+create. Do not switch to permissive to make a configuration change stick.
+
+Verify on the next openSUSE boot:
+
+```bash
+cat /sys/power/mem_sleep          # [s2idle] deep
+sudo systemctl suspend            # wake with a keypress
+journalctl -b | grep -E 'PM: suspend (entry|exit)'
+```
+
+The configuration was staged on the reference install on 2026-12-12; the
+openSUSE resume itself has not been re-tested yet.
+
 ## Interaction with the keep-awake inhibitor
 
 The old workaround kept the machine awake with a `systemd-inhibit`. It is no
